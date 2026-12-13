@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/coming-soon";
+import { SecurityPage } from "@/components/settings/security-page";
 
 export const metadata: Metadata = { title: "Segurança e auditoria" };
 
 export default function Page() {
-  return <ComingSoon title="Segurança e auditoria" description="Eventos de segurança da loja." />;
+  return <SecurityPage />;
 }

@@ -13,6 +13,7 @@ Monorepo da VitrineIA v2, plataforma de inteligência comercial para e-commerce 
 | `docs/adr` | Decisões. Nova decisão estrutural = novo ADR numerado | |
 | `docs/api/openapi.yaml` | Contrato da API. **Fonte da verdade entre back e front** | |
 | `docs/specs` | Specs longas (ex.: IAM) | |
+| `infra/` | Produção: Terraform (DigitalOcean), cloud-init, units systemd e scripts da VPS | `docs/infra/terraform.md` |
 
 ## Comandos
 
@@ -80,6 +81,7 @@ Nomes por extenso, sem abreviação: é a regra 6 do Object Calisthenics ("não 
 ## Não faça
 
 - Não comite `.env`, chaves, tokens ou credenciais do Google/Stripe.
+- Não rode `terraform apply` nem altere produção sem autorização explícita de quem responde pela conta. Segredos nunca vão para variáveis Terraform, user data ou state (ADR 0010).
 - Não altere migrations já mergeadas: crie uma nova.
 - Não use `localStorage` para tokens nem `dangerouslySetInnerHTML` com dado do usuário.
 - Não prometa resultado financeiro em textos do produto nem do site ("receita atribuída" não é "receita incremental").

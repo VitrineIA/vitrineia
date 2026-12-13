@@ -9,6 +9,10 @@ export default function robots(): MetadataRoute.Robots {
       // Telas do painel e de autenticação não têm conteúdo público para indexar.
       disallow: [
         "/painel",
+        "/clientes",
+        "/activate",
+        "/intelligence",
+        "/club",
         "/configuracoes",
         "/lojas",
         "/auth",

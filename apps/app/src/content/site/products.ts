@@ -94,3 +94,11 @@ export const exampleStore = {
     },
   ],
 };
+
+export function findProduct(slug: ProductSlug): Product {
+  const product = products.find((candidate) => candidate.slug === slug);
+  if (!product) {
+    throw new Error(`Produto desconhecido: ${slug}`);
+  }
+  return product;
+}

@@ -25,22 +25,58 @@ describe("DashboardShell", () => {
     });
   });
 
-  it("mostra a navegação principal com todos os produtos", () => {
+  it("agrupa o menu por produto, com o nome e a frase de cada um", () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
-    for (const label of [
-      "Visão geral",
-      "Clientes",
-      "Oportunidades",
-      "Campanhas",
-      "Resultados",
-      "Intelligence",
-      "Club",
-      "Configurações",
+    for (const [label, href] of [
+      ["Visão geral", "/painel"],
+      ["Clientes", "/clientes"],
+      ["Configurações", "/configuracoes/conta"],
     ]) {
-      expect(within(nav).getByRole("link", { name: label })).toBeInTheDocument();
+      expect(within(nav).getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
+
+    const activate = within(nav).getByRole("group", { name: /Activate/ });
+    expect(activate).toHaveTextContent("Ativar vendas");
+    for (const [label, href] of [
+      ["Oportunidades", "/activate/oportunidades"],
+      ["Campanhas", "/activate/campanhas"],
+      ["Resultados", "/activate/resultados"],
+    ]) {
+      expect(within(activate).getByRole("link", { name: label })).toHaveAttribute("href", href);
+    }
+
+    expect(within(nav).getByRole("link", { name: /^Intelligence/ })).toHaveAttribute(
+      "href",
+      "/intelligence",
+    );
+    expect(within(nav).getByRole("link", { name: /^Intelligence/ })).toHaveTextContent(
+      /Em breve.*Entender o negócio/,
+    );
+    expect(within(nav).getByRole("link", { name: /^Club/ })).toHaveAttribute("href", "/club");
+    expect(within(nav).getByRole("link", { name: /^Club/ })).toHaveTextContent(
+      /Em breve.*Fidelizar clientes/,
+    );
     expect(screen.getByText("conteúdo da página")).toBeInTheDocument();
+  });
+
+  it("marca a tela do Activate como ativa", () => {
+    navigation.pathname = "/activate/campanhas";
+    renderShell();
+    const activate = screen.getByRole("group", { name: /Activate/ });
+    expect(within(activate).getByRole("link", { name: "Campanhas" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(activate).getByRole("link", { name: "Oportunidades" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("marca um produto sem telas como ativo", () => {
+    navigation.pathname = "/club";
+    renderShell();
+    expect(screen.getByRole("link", { name: /^Club/ })).toHaveAttribute("aria-current", "page");
   });
 
   it("marca a rota ativa e abre o submenu de Configurações", () => {
@@ -91,7 +127,11 @@ describe("DashboardShell", () => {
     renderShell();
     await userEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
     const drawer = await screen.findByRole("dialog");
-    expect(within(drawer).getByRole("link", { name: "Campanhas" })).toBeInTheDocument();
+    const activate = within(drawer).getByRole("group", { name: /Activate/ });
+    expect(within(activate).getByRole("link", { name: "Campanhas" })).toHaveAttribute(
+      "href",
+      "/activate/campanhas",
+    );
   });
 
   it("faz logout pelo menu do usuário e volta ao login", async () => {

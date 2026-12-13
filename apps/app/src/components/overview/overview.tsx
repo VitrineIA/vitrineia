@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { ROLE_LABELS } from "@/lib/labels";
 import { EmailNotVerifiedAlert } from "@/components/stores/create-store-form";
+import { ACTIVATE_HOME } from "@/lib/routes";
 
 function firstName(name: string | undefined): string {
   return name?.trim().split(/\s+/)[0] ?? "";
@@ -91,7 +92,7 @@ export function Overview() {
                 <Link href="/configuracoes/equipe">Ver equipe</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/oportunidades">Oportunidades</Link>
+                <Link href={ACTIVATE_HOME}>Oportunidades do Activate</Link>
               </Button>
             </CardContent>
           </Card>

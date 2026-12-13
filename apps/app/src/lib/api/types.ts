@@ -164,4 +164,5 @@ export type GoogleCallbackReason =
   | "email_not_verified"
   | "google_account_in_use"
   | "invitation_email_mismatch"
-  | "provider_error";
+  | "provider_error"
+  | "not_found";

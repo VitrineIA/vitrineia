@@ -40,6 +40,7 @@ vitrineia/
 ├── apps/
 │   ├── core/      # API · Symfony 7.4 LTS + Swoole · monolito modular com DDD
 │   ├── app/       # Painel do lojista · Next.js + React + Tailwind
+│   ├── website/   # Site institucional · Next.js estático (landing, termos, privacidade)
 │   └── mobile/    # Reservado para um futuro app Expo
 ├── docs/          # Arquitetura, ADRs, contrato da API e specs
 ├── .claude/       # Skills e configurações para agentes de código
@@ -61,6 +62,7 @@ make go
 | Serviço | URL |
 | --- | --- |
 | Painel (Next.js) | http://localhost:3000 |
+| Website (Next.js) | http://localhost:3002 |
 | API (Symfony + Swoole) | http://localhost:8000 · `GET /health` |
 | Mailpit (e-mails de dev) | http://localhost:8025 |
 | PostgreSQL | `localhost:5432` |
@@ -72,7 +74,8 @@ make help          # todos os comandos
 make go            # sobe tudo: down → up → setup → migrations → workers
 make go-hard       # zera o banco, sobe tudo e roda seed
 make test          # testes do backend (argumentos extras são repassados)
-make app-test      # testes do frontend
+make app-test      # testes do painel
+make website-test  # testes do website
 make lint          # CS-Fixer, PHPStan, Deptrac e lint do front
 make sh            # shell no container da API
 ```

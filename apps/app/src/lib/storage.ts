@@ -26,3 +26,5 @@ export const preferences = {
 };
 
 export const ACTIVE_STORE_KEY = "activeStoreId";
+/** Destino após o retorno do Google (caminho relativo, não sensível). */
+export const AUTH_REDIRECT_KEY = "authRedirect";

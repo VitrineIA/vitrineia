@@ -40,7 +40,11 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { title: "Conta", href: "/configuracoes/conta" },
       { title: "Equipe", href: "/configuracoes/equipe" },
-      { title: "Segurança e auditoria", href: "/configuracoes/seguranca" },
+      {
+        title: "Segurança e auditoria",
+        href: "/configuracoes/seguranca",
+        permission: "audit.view",
+      },
     ],
   },
 ];

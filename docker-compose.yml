@@ -24,6 +24,8 @@ services:
       APP_RUNTIME: Runtime\Swoole\Runtime
       # Em dev cada worker atende 1 requisição e reinicia: alterações no código valem na hora.
       APP_RUNTIME_OPTIONS: '{"host":"0.0.0.0","port":8000,"settings":{"worker_num":2,"max_request":1}}'
+      FRONTEND_URL: http://localhost:${APP_PORT:-3000}
+      API_URL: http://localhost:${CORE_PORT:-8000}
       DATABASE_URL: postgresql://vitrineia:vitrineia@postgres:5432/vitrineia?serverVersion=17&charset=utf8
     ports:
       - "${CORE_PORT:-8000}:8000"
@@ -76,8 +78,8 @@ services:
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
-      - ./apps/app:/app
-      - vitrineia-app-node-modules:/app/node_modules
+      - ./apps/app:/var/www/app
+      - vitrineia-app-node-modules:/var/www/app/node_modules
     depends_on:
       - core
 

@@ -1,7 +1,7 @@
 import { exampleStore, products } from "@/content/site/products";
 import { Container } from "@/components/site/container";
 import { SectionHeading } from "@/components/site/section-heading";
-import { ProductIcon } from "./product-icon";
+import { ProductIcon } from "@/components/product-icon";
 
 const productNames = Object.fromEntries(products.map((product) => [product.slug, product.name]));
 

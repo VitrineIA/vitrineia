@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { BrandMark } from "@/components/layout/brand";
 import { useAuth } from "@/lib/auth/auth-provider";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 function FullScreenLoader() {
   return (
@@ -26,7 +27,9 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (status === "unauthenticated") {
       const target =
-        pathname && pathname !== "/" ? `?redirectTo=${encodeURIComponent(pathname)}` : "";
+        pathname && pathname !== DASHBOARD_HOME
+          ? `?redirectTo=${encodeURIComponent(pathname)}`
+          : "";
       router.replace(`/login${target}`);
     }
   }, [status, pathname, router]);

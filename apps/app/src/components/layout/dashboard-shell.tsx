@@ -9,12 +9,13 @@ import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { StoreSwitcher } from "@/components/layout/store-switcher";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Button } from "@/components/ui/button";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-6 px-4 py-5">
       <div className="px-2">
-        <BrandLogo />
+        <BrandLogo href={DASHBOARD_HOME} />
       </div>
       <div className="flex-1 overflow-y-auto">
         <SidebarNav onNavigate={onNavigate} />

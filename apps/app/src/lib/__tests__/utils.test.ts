@@ -5,12 +5,12 @@ describe("safeRedirect", () => {
   it.each([
     ["/configuracoes/equipe", "/configuracoes/equipe"],
     ["/", "/"],
-    [null, "/"],
-    ["", "/"],
-    ["https://evil.com", "/"],
-    ["//evil.com", "/"],
-    ["/\\evil.com", "/"],
-    ["javascript:alert(1)", "/"],
+    [null, "/painel"],
+    ["", "/painel"],
+    ["https://evil.com", "/painel"],
+    ["//evil.com", "/painel"],
+    ["/\\evil.com", "/painel"],
+    ["javascript:alert(1)", "/painel"],
   ])("%s -> %s", (input, expected) => {
     expect(safeRedirect(input)).toBe(expected);
   });

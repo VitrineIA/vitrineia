@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { apiFieldErrors, emailSchema, formValues, validate, type FieldErrors } from "@/lib/forms";
 import { errorMessage } from "@/lib/messages";
 import { safeRedirect, withQuery } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 const schema = z.object({
   email: emailSchema,
@@ -68,7 +69,7 @@ export function LoginForm() {
 
   const registerHref = withQuery("/cadastro", {
     invitationToken,
-    redirectTo: redirectTo !== "/" ? redirectTo : null,
+    redirectTo: redirectTo !== DASHBOARD_HOME ? redirectTo : null,
   });
 
   return (

@@ -1,0 +1,199 @@
+# Variables
+DC=docker compose --file docker-compose.yml --env-file ./.env
+CORE=$(DC) exec core
+CORE_RUN=$(DC) run --rm --no-deps core
+APP=$(DC) exec app
+ARGS=$(filter-out $@,$(MAKECMDGOALS))
+
+.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps
+
+help:
+	@echo ""
+	@echo "VitrineIA - Available Commands"
+	@echo "=============================="
+	@echo ""
+	@echo "Setup & Run:"
+	@echo "  make go            Start environment (down, up, setup, migrate, messenger)"
+	@echo "  make go-hard       Full reset (removes database volume, migrates and seeds)"
+	@echo "  make up            Start docker containers"
+	@echo "  make down          Stop docker containers"
+	@echo "  make restart       Restart the API (reloads Swoole workers)"
+	@echo "  make setup         Install dependencies (composer + pnpm)"
+	@echo "  make ps            List containers"
+	@echo ""
+	@echo "Development:"
+	@echo "  make sh            Open shell in the API container"
+	@echo "  make logs          Follow docker logs"
+	@echo "  make log           Follow Symfony logs"
+	@echo "  make messenger     Start Messenger consumers"
+	@echo "  make clear         Clear Symfony cache"
+	@echo "  make console <cmd> Run bin/console <cmd>"
+	@echo ""
+	@echo "Quality:"
+	@echo "  make lint          CS check, PHPStan, Deptrac and frontend lint"
+	@echo "  make stan          PHPStan"
+	@echo "  make deptrac       Bounded context boundaries"
+	@echo "  make cs-fix        Fix PHP code style"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make test [filter]     Run backend tests"
+	@echo "  make paratest          Run backend tests in parallel"
+	@echo "  make test-coverage     Generate HTML coverage report"
+	@echo "  make app-test          Run frontend tests"
+	@echo ""
+	@echo "Database:"
+	@echo "  make db-migrate      Run migrations"
+	@echo "  make db-seed         Run seeders (dev data)"
+	@echo "  make db-rollback     Rollback last migration"
+	@echo "  make db-reset        Drop, migrate and seed"
+	@echo "  make db-test         Prepare test database"
+	@echo ""
+	@echo "Frontend (apps/app):"
+	@echo "  make app-sh          Shell in the Next.js container"
+	@echo "  make app-install     pnpm install"
+	@echo "  make app-lint        ESLint"
+	@echo "  make app-typecheck   TypeScript"
+	@echo "  make app-build       Production build"
+	@echo ""
+	@echo "Generators:"
+	@echo "  make make-migration  Create an empty migration"
+	@echo ""
+
+%:
+	@:
+
+go:
+	make env
+	make down
+	make up
+	sleep 3
+	make setup
+	make db-migrate
+	make db-test
+	make restart
+	make messenger
+
+go-hard:
+	make env
+	make down
+	docker volume rm -f vitrineia-db-volume
+	make up
+	sleep 3
+	make setup
+	make db-migrate
+	make db-seed
+	make db-test
+	make restart
+	make messenger
+
+env:
+	@test -f .env || cp .env.example .env
+
+up:
+	$(DC) up -d --build
+
+setup:
+	$(CORE) composer install
+	$(APP) pnpm install
+
+down:
+	$(DC) down
+
+restart:
+	$(DC) restart core
+
+ps:
+	$(DC) ps
+
+sh:
+	$(CORE) sh
+
+logs:
+	$(DC) logs -f --tail=10
+
+log:
+	$(CORE) sh -c 'tail -n 0 -f var/log/*.log'
+
+clear:
+	$(CORE) bin/console cache:clear
+
+console:
+	$(CORE) bin/console $(ARGS)
+
+messenger:
+	$(DC) up -d messenger
+
+# Quality
+stan:
+	$(CORE) vendor/bin/phpstan analyse --memory-limit=1G
+
+deptrac:
+	$(CORE) vendor/bin/deptrac analyse --no-progress
+
+cs:
+	$(CORE) vendor/bin/php-cs-fixer fix --dry-run --diff
+
+cs-fix:
+	$(CORE) vendor/bin/php-cs-fixer fix
+
+lint:
+	make cs
+	make stan
+	make deptrac
+	make app-lint
+
+# Testing
+test:
+	$(DC) exec -e APP_ENV=test core vendor/bin/phpunit $(if $(ARGS),--filter $(ARGS),)
+
+paratest:
+	$(DC) exec -e APP_ENV=test core vendor/bin/paratest --processes=4 $(ARGS)
+
+test-coverage:
+	$(DC) exec -e APP_ENV=test -e XDEBUG_MODE=coverage core php -d zend_extension=xdebug vendor/bin/phpunit --coverage-html=coverage $(ARGS)
+
+# Database
+db-migrate:
+	$(CORE) bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+
+db-seed:
+	$(CORE) bin/console app:seed
+
+db-rollback:
+	$(CORE) bin/console doctrine:migrations:migrate prev --no-interaction
+
+db-reset:
+	$(CORE) bin/console doctrine:database:drop --force --if-exists
+	$(CORE) bin/console doctrine:database:create
+	make db-migrate
+	make db-seed
+
+db-test:
+	$(DC) exec -e APP_ENV=test core bin/console doctrine:database:create --if-not-exists
+	$(DC) exec -e APP_ENV=test core bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+
+# Frontend
+app-sh:
+	$(APP) sh
+
+app-install:
+	$(APP) pnpm install
+
+app-dev:
+	$(DC) up -d app
+
+app-lint:
+	$(APP) pnpm lint
+
+app-typecheck:
+	$(APP) pnpm typecheck
+
+app-test:
+	$(APP) pnpm test
+
+app-build:
+	$(APP) pnpm build
+
+# Generators
+make-migration:
+	$(CORE) bin/console doctrine:migrations:generate

@@ -8,7 +8,7 @@
 Queremos o ecossistema Symfony (Security, Messenger, Doctrine) com a performance de um runtime de processo persistente, hospedado em uma VPS.
 
 ## Decisão
-Backend em Symfony, servido por Swoole por meio do componente Symfony Runtime (pacote de runtime Swoole a escolher no setup, ex. `runtime/swoole`), em container Docker.
+Backend em **Symfony 7.4 LTS** (suporte até 2029) com PHP 8.4, servido por Swoole por meio do componente Symfony Runtime (pacote de runtime Swoole a escolher no setup, ex. `runtime/swoole`), em container Docker.
 
 ## Consequências
 - O kernel fica em memória entre requisições: ganho de latência, mas risco de vazamento de estado (usuário, tenant, EntityManager). Exige disciplina com `ResetInterface` e testes de isolamento.

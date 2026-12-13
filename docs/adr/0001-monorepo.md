@@ -7,7 +7,7 @@
 A v2 terá backend, frontend web e, no futuro, um app mobile. Specs, documentação e regras para agentes precisam enxergar o sistema inteiro.
 
 ## Decisão
-Um único repositório `VitrineIA/vitrineia` com `apps/core` (Symfony), `apps/app` (Nuxt), `apps/mobile` (reservado para Expo) e `docs/` na raiz. Cada app mantém seu próprio gerenciador de pacotes e build. A raiz guarda Docker Compose, Makefile, CI e configuração agêntica.
+Um único repositório `VitrineIA/vitrineia` com `apps/core` (Symfony), `apps/app` (Next.js), `apps/mobile` (reservado para Expo) e `docs/` na raiz. Cada app mantém seu próprio gerenciador de pacotes e build. A raiz guarda Docker Compose, Makefile, CI e configuração agêntica.
 
 ## Consequências
 - Uma mudança que cruza back e front cabe em um único PR.

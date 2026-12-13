@@ -10,7 +10,7 @@ Monorepo da VitrineIA v2: inteligência comercial para e-commerce (Activate, Int
 vitrineia/
 ├── apps/
 │   ├── core/      # Backend: Symfony + Swoole, monolito modular (DDD)
-│   ├── app/       # Frontend web: Nuxt
+│   ├── app/       # Frontend web: Next.js (React)
 │   └── mobile/    # Reservado para um futuro app Expo (vazio)
 ├── docs/          # Arquitetura, ADRs e specs
 ├── CLAUDE.md      # Regras para agentes (a criar, ver spec de configuração agêntica)

@@ -6,14 +6,14 @@
 | --- | --- | --- |
 | Backend | Symfony (PHP 8.4+) | Definido |
 | Runtime do backend | Swoole, via Symfony Runtime | Definido (ver [ADR 0002](../adr/0002-symfony-swoole.md)) |
-| Frontend web | Nuxt (Vue 3, TypeScript) | Definido (ver [ADR 0004](../adr/0004-nuxt-frontend.md)) |
+| Frontend web | Next.js + React (TypeScript) | Definido (ver [ADR 0004](../adr/0004-nextjs-frontend.md)) |
 | Mobile | Expo (React Native) | Futuro; pasta reservada |
 | AI Engineering | Neuron AI | Definido no documento de produto |
 | Banco de dados | PostgreSQL | Proposta |
 | Mensageria/jobs | Symfony Messenger | Proposta; transporte a definir |
 | Containers | Docker / Docker Compose | Proposta |
 
-> O documento de produto no Notion ainda cita FrankenPHP e Next.js. A decisão atual é **Swoole** e **Nuxt**; o Notion deve ser atualizado.
+> O runtime mudou de FrankenPHP para **Swoole** em 2026-12-12; o frontend segue em **Next.js**. O documento de produto no Notion já reflete isso.
 
 ## Monorepo
 
@@ -21,7 +21,7 @@
 vitrineia/
 ├── apps/
 │   ├── core/          # API Symfony (monolito modular)
-│   ├── app/           # Painel do lojista e portais (Nuxt)
+│   ├── app/           # Painel do lojista e portais (Next.js)
 │   └── mobile/        # Reservado (Expo), apenas .gitkeep
 ├── docs/
 │   ├── architecture/  # Visão geral e convenções
@@ -39,7 +39,7 @@ Cada app é independente em dependências e build (Composer em `apps/core`, pnpm
 ## Fluxo de alto nível
 
 ```
-Nuxt (apps/app) ──HTTPS/JSON──▶ API Symfony (apps/core, Swoole)
+Next.js (apps/app) ──HTTPS/JSON──▶ API Symfony (apps/core, Swoole)
                                   ├── PostgreSQL
                                   ├── Messenger workers (processos separados)
                                   └── Provedores externos (Nuvemshop, WhatsApp, Stripe, IA)

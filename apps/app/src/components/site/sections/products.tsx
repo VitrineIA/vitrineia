@@ -3,7 +3,7 @@ import { availabilityLabels, products } from "@/content/site/products";
 import { classNames } from "@/lib/utils";
 import { Container } from "@/components/site/container";
 import { SectionHeading } from "@/components/site/section-heading";
-import { ProductIcon } from "./product-icon";
+import { ProductIcon } from "@/components/product-icon";
 
 export function Products() {
   return (

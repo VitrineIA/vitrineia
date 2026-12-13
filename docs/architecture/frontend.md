@@ -15,7 +15,9 @@ apps/app/
 │   │   └── login (+ cadastro, verificar-email, esqueci-senha, redefinir-senha na spec #14)
 │   ├── (dashboard)/            # área logada: <RequireAuth> + <DashboardShell>
 │   │   ├── painel/             # Visão geral (DASHBOARD_HOME, destino após login)
-│   │   ├── clientes, oportunidades, campanhas, resultados, intelligence, club   (placeholders "Em breve")
+│   │   ├── clientes             # base compartilhada pelos produtos
+│   │   ├── activate/{oportunidades,campanhas,resultados}   (Activate; /activate leva a oportunidades)
+│   │   ├── intelligence, club   # produtos "Em breve"
 │   │   ├── lojas/nova          # criar loja
 │   │   └── configuracoes/{conta,equipe,seguranca}
 │   ├── auth/callback/          # retorno do Google (spec #14/#16)

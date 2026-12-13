@@ -36,7 +36,7 @@ src/
 1. Crie `src/app/(dashboard)/<rota>/page.tsx` (área logada), `src/app/(auth)/<rota>/page.tsx` (autenticação) ou `src/app/(site)/<rota>/page.tsx` (site público, ver "Site público"). Nunca recrie sidebar/topbar: o layout do grupo já aplica.
 2. Deixe o `page.tsx` como Server Component fino (exporta `metadata`) e coloque a tela num Client Component em `src/components/<feature>/`.
 3. Se usar `useSearchParams`, envolva o componente em `<Suspense>` no `page.tsx`.
-4. Nova entrada de menu: `src/components/layout/nav-items.ts`.
+4. Nova entrada de menu: `src/components/layout/nav-items.ts`. **O menu é agrupado por produto** (spec #27): tela de um produto entra no `items` dele em `PRODUCT_NAV`, com rota sob o slug do produto (`/activate/campanhas`), `metadata.title` "Tela · Produto" e `<ComingSoon product=...>`/`PageHeader eyebrow` mostrando o produto. Só o que é de todos (Visão geral, Clientes, Configurações) fica fora dos grupos. Nome, frase e ícone do produto vêm de `content/site/products.ts` e `components/product-icon.tsx`, os mesmos do site.
 5. Estados obrigatórios: carregando (`Skeleton`), vazio (`EmptyState`), erro (`Alert`), sucesso (`toast`) e **sem permissão** (`useAuth().can('perm')`).
 6. Formulários: zod no cliente + `error.details` de 422 exibidos por campo (`FormField error=`).
 7. Textos em pt-BR, tom direto, sem prometer resultado financeiro.

@@ -10,7 +10,7 @@ use Doctrine\Migrations\AbstractMigration;
 /**
  * Store: lojas (tenants).
  */
-final class Version20261213000300 extends AbstractMigration
+final class Version20261213000300_CreateStoreTables extends AbstractMigration
 {
     public function getDescription(): string
     {

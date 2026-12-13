@@ -56,7 +56,7 @@ help:
 	@echo "  make app-build       Production build"
 	@echo ""
 	@echo "Generators:"
-	@echo "  make make-migration  Create an empty migration"
+	@echo "  make make-migration <Name>  Create an empty migration (e.g. CreateActivateTables)"
 	@echo ""
 
 %:
@@ -196,4 +196,10 @@ app-build:
 
 # Generators
 make-migration:
-	$(CORE) bin/console doctrine:migrations:generate
+	@echo "$(ARGS)" | grep -Eq '^[A-Z][A-Za-z0-9]+$$' || { echo "Uso: make make-migration CreateActivateTables (nome em PascalCase dizendo o que a migration faz)"; exit 1; }
+	@generated=$$($(DC) exec -T core bin/console doctrine:migrations:generate --no-ansi | grep -Eo 'Version[0-9]+' | head -1); \
+	test -n "$$generated" || { echo "doctrine:migrations:generate não informou o arquivo"; exit 1; }; \
+	named="$${generated}_$(ARGS)"; \
+	mv "apps/core/migrations/$$generated.php" "apps/core/migrations/$$named.php"; \
+	perl -pi -e "s/class $$generated /class $$named /" "apps/core/migrations/$$named.php"; \
+	echo "Criada: apps/core/migrations/$$named.php"

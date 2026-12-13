@@ -8,7 +8,7 @@ O backend (`apps/core`) é uma única aplicação Symfony 7.4 LTS sobre Swoole, 
 apps/core/
 ├── bin/console
 ├── config/                      # Configuração Symfony (pacotes, rotas, services)
-├── migrations/                  # Doctrine Migrations (Version*_<Modulo>_*.php)
+├── migrations/                  # Doctrine Migrations (Version<timestamp>_<O que faz>.php, via make make-migration)
 ├── public/index.php             # Entrada: Symfony Runtime → Swoole
 ├── src/Kernel.php               # Namespace App\ (só o kernel)
 ├── modules/                     # Namespace Modules\

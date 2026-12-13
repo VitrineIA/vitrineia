@@ -22,6 +22,7 @@ Tudo roda em Docker via `make` (veja `make help`):
 - `make test [filtro]`, `make lint`, `make stan`, `make deptrac`, `make cs-fix`.
 - `make app-test`, `make app-lint`, `make app-build` para o front.
 - `make console <comando>` executa `bin/console` no container.
+- `make make-migration CreateActivateTables` cria `apps/core/migrations/Version<timestamp>_CreateActivateTables.php`. O timestamp dá a ordem (o Doctrine ordena pelo nome da classe); o sufixo diz o que a migration faz, em PascalCase (`AddPhoneToIamUsers`). Não use `doctrine:migrations:generate` direto, que gera só o número.
 
 Nunca rode `composer`/`php` direto na máquina: use o container (`make sh` ou `make console`).
 

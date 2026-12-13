@@ -66,5 +66,6 @@ faz `clear()` entre requisições e recria o `EntityManager` se ele ficou fechad
 
 ## Comandos
 
-`make test [filtro]`, `make stan`, `make deptrac`, `make cs-fix`, `make console <cmd>`, `make db-reset`.
+`make test [filtro]`, `make stan`, `make deptrac`, `make cs-fix`, `make console <cmd>`, `make db-reset`,
+`make make-migration CreateActivateTables` (migration nova com nome descritivo; o nome da classe é a versão gravada no banco).
 Credenciais de dev (após `make go-hard`): `owner@vitrineia.test` / `vitrineia123` e `manager@vitrineia.test` / `vitrineia123`.

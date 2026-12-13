@@ -26,7 +26,7 @@ que não passam por ele (ver Decisão).
   no `EntityManager` aberto e recria o que estiver fechado. O `DoctrineTransactionManager` também faz `clear()` no rollback.
   O `ConnectionGuard` continua cuidando de transação esquecida e de conexão caída.
 - **Testes de processo longo** (`tests/Functional/Runtime/OrmLongRunningTest`) travam esse comportamento.
-- Schema continua nas migrations escritas à mão; nenhuma migration existente mudou. A PK física `id BIGSERIAL`
+- Schema continua nas migrations escritas à mão; o SQL das migrations existentes não mudou (só ganharam um nome descritivo no arquivo, ex.: `Version20261213000200_CreateIamTables`). A PK física `id BIGSERIAL`
   não é mapeada: a identidade do ORM é o `uuid`.
 
 ## Regras de uso

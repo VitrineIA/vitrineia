@@ -57,7 +57,18 @@ Invitation
 - Hash de senha com o hasher nativo do Symfony (argon2id/bcrypt automático).
 - Rate limiting em login, cadastro e recuperação (Symfony RateLimiter).
 - **Sessão (proposta, a confirmar na spec técnica):** access token curto (JWT) + refresh token rotativo em cookie HttpOnly/Secure/SameSite, com API e app em subdomínios de `vitrineia.app`. Alternativa: sessão stateful por cookie. Decisão registrada em ADR antes da implementação.
-- Fora do primeiro corte: login social, 2FA, SSO. O modelo não deve impedir adicioná-los.
+- Fora do primeiro corte: outros provedores sociais (Apple, Microsoft), 2FA, SSO. O modelo não deve impedir adicioná-los.
+
+## Login com Google (prioridade)
+
+Entrar com Google faz parte do **primeiro corte**, lado a lado com e-mail e senha.
+
+- OAuth 2.0 / OpenID Connect (Authorization Code + PKCE, `state`, `nonce`), com validação do ID token e exigência de `email_verified`.
+- Entidade `ExternalIdentity` (provider, `sub`, userId): o vínculo é pelo identificador do Google, não pelo e-mail. Um `User` pode ter senha, Google ou ambos, mas nunca nenhum método.
+- Novo usuário via Google já nasce com e-mail verificado e sem senha.
+- Se já existir conta com o mesmo e-mail, a vinculação só acontece com e-mail verificado pelo Google e gera evento de segurança.
+- Convites podem ser aceitos com Google quando o e-mail coincide com o convidado.
+- A sessão emitida é a mesma do login normal.
 
 ## Autorização e isolamento por loja
 
@@ -77,6 +88,7 @@ Registrar eventos de segurança: login com sucesso/falha, troca de senha, convit
 ## Critérios de aceite do módulo (primeiro corte)
 
 - [ ] Pessoa se cadastra, verifica e-mail, faz login e logout.
+- [ ] Pessoa se cadastra e entra com Google; conta existente é vinculada com segurança.
 - [ ] Ao criar a loja, quem criou vira Owner.
 - [ ] Owner convida Owner ou Manager por e-mail; convite expira e pode ser revogado.
 - [ ] Manager convida apenas Manager e não acessa cobrança.

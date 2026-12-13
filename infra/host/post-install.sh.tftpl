@@ -1,0 +1,59 @@
+#!/bin/bash
+# Gerado pelo Terraform a partir de infra/host/post-install.sh.tftpl. Não contém segredos:
+# só chaves públicas, configuração e os scripts de infra/host (comprimidos, por causa do
+# limite de 48 KB da API da Hostinger).
+# - VPS comprada pelo Terraform: a Hostinger roda este script como root logo depois de
+#   instalar o sistema (log em /post_install.log e /var/log/vitrineia-post-install.log).
+# - VPS importada: `make infra-bootstrap` envia e roda este mesmo script por SSH.
+# Idempotente: rodar de novo não apaga dados.
+set -Eeuo pipefail
+exec > >(tee -a /var/log/vitrineia-post-install.log) 2>&1
+echo "== vitrineia post-install $(date --iso-8601=seconds)"
+
+# Grava um arquivo a partir de base64 + gzip: write_file <destino> <permissão> <conteúdo>
+write_file() {
+  install -d -m 0755 "$(dirname "$1")"
+  printf '%s' "$3" | base64 --decode | gunzip --stdout > "$1.tmp"
+  chmod "$2" "$1.tmp"
+  mv "$1.tmp" "$1"
+}
+
+decode() { printf '%s' "$1" | base64 --decode | gunzip --stdout; }
+
+timedatectl set-timezone '${timezone}' || ln -sf '/usr/share/zoneinfo/${timezone}' /etc/localtime
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef upgrade
+
+# --- Usuários de acesso ------------------------------------------------------
+# admin: quem opera (sudo). deploy: GitHub Actions (sudo só para os scripts de deploy).
+# O login de root e por senha é desligado pelo sshd-vitrineia.conf (AllowUsers admin deploy).
+setup_user() {
+  local name="$1" comment="$2" groups="$3" key="$4"
+  id "$name" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --comment "$comment" "$name"
+  usermod --append --groups "$groups" "$name"
+  passwd --lock "$name" >/dev/null
+  install -d -m 0700 -o "$name" -g "$name" "/home/$name/.ssh"
+  printf '%s\n' "$key" > "/home/$name/.ssh/authorized_keys"
+  chown "$name:$name" "/home/$name/.ssh/authorized_keys"
+  chmod 0600 "/home/$name/.ssh/authorized_keys"
+}
+setup_user admin "Operador da VitrineIA (sudo)" sudo,adm,systemd-journal "$(decode '${operator_ssh_key}')"
+setup_user deploy "Deploy pelo GitHub Actions (sudo restrito)" systemd-journal "$(decode '${deploy_ssh_key}')"
+printf 'admin ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/90-vitrineia-admin
+chmod 0440 /etc/sudoers.d/90-vitrineia-admin
+visudo -cf /etc/sudoers.d/90-vitrineia-admin
+
+# --- Arquivos de infra/host --------------------------------------------------
+write_file /etc/vitrineia/bootstrap.env 0644 '${bootstrap_env}'
+write_file /usr/local/sbin/vitrineia-bootstrap 0755 '${bootstrap_script}'
+%{ for destination, file in host_files ~}
+write_file ${destination} ${file.mode} '${file.content}'
+%{ endfor ~}
+%{ for destination, content in generated_files ~}
+write_file ${destination} 0644 '${content}'
+%{ endfor ~}
+
+/usr/local/sbin/vitrineia-bootstrap
+echo "== vitrineia post-install concluído $(date --iso-8601=seconds)"

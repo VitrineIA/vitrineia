@@ -144,7 +144,7 @@ jobs:
       - run: pnpm build
 
   infra:
-    name: Infra (Terraform, cloud-init, systemd)
+    name: Infra (Terraform, post-install, systemd)
     needs: changes
     if: needs.changes.outputs.infra == 'true' && !inputs.all
     runs-on: ubuntu-latest
@@ -163,29 +163,28 @@ jobs:
           terraform -chdir=infra/terraform init -backend=false -input=false
           terraform -chdir=infra/terraform validate
 
-      - name: Renderizar o user data com valores de teste
+      - name: Renderizar o post-install script com valores de teste
         run: |
           ssh-keygen -q -t ed25519 -N '' -f /tmp/operator
-          echo 'local.user_data' | terraform -chdir=infra/terraform console \
-            -var operator_ssh_public_key_path=/tmp/operator.pub \
-            -var "deploy_ssh_public_key=$(cat /tmp/operator.pub)" \
-            -var acme_email=ops@example.com | sed '1d;$d' > /tmp/user-data.yaml
-          test "$(wc -c < /tmp/user-data.yaml)" -lt 65536
-
-      - name: cloud-init schema
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq cloud-init
-          cloud-init schema --config-file /tmp/user-data.yaml --annotate
+          printf 'data_center_id = 1\ntemplate_id = 1\nacme_email = "ops@example.com"\noperator_ssh_public_key_path = "/tmp/operator.pub"\ndeploy_ssh_public_key = "%s"\n' "$(cat /tmp/operator.pub)" > /tmp/ci.tfvars
+          echo 'local.post_install_script' | terraform -chdir=infra/terraform console -var-file=/tmp/ci.tfvars | sed '1d;$d' > /tmp/post-install.sh
+          # Limite da API da Hostinger para post-install scripts: 48 KB.
+          test "$(wc -c < /tmp/post-install.sh)" -lt 49152
+          bash -n /tmp/post-install.sh
+          shellcheck -S warning /tmp/post-install.sh
 
       - name: Units systemd, sudoers e shellcheck
         run: |
+          # Extrai os arquivos do script (linhas write_file <destino> <permissão> '<base64 gzip>').
           python3 - <<'PY'
-          import base64, os, yaml
-          for entry in yaml.safe_load(open('/tmp/user-data.yaml'))['write_files']:
-              data = base64.b64decode(entry['content']) if entry.get('encoding') == 'b64' else entry['content'].encode()
-              path = '/tmp/rootfs' + entry['path']
+          import base64, gzip, os, re
+          for line in open('/tmp/post-install.sh'):
+              match = re.match(r"^write_file (\S+) (\d+) '([^']+)'$", line.strip())
+              if not match:
+                  continue
+              path = '/tmp/rootfs' + match.group(1)
               os.makedirs(os.path.dirname(path), exist_ok=True)
-              open(path, 'wb').write(data)
+              open(path, 'wb').write(gzip.decompress(base64.b64decode(match.group(3))))
           PY
           sudo useradd --system vitrineia
           sudo mkdir -p /etc/vitrineia /usr/local/sbin

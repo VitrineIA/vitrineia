@@ -2,7 +2,7 @@
 # Restaura o banco a partir de um dump. Para a API e o worker durante a restauração
 # e faz antes um backup de segurança do estado atual.
 #
-#   sudo vitrineia-db-restore /mnt/vitrineia-data/backups/vitrineia-20261213T063000Z.dump
+#   sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-20261213T063000Z.dump
 #   sudo vitrineia-db-restore --remote vitrineia-20261213T063000Z.dump   # baixa do bucket
 #   sudo vitrineia-db-restore --list-remote
 set -Eeuo pipefail
@@ -21,7 +21,7 @@ case "${1:-}" in
     load_remote
     name="${2:?Informe o nome do arquivo no bucket}"
     [[ "$name" =~ ^[A-Za-z0-9._-]+\.dump$ ]] || { echo "Nome inválido" >&2; exit 64; }
-    file="/mnt/vitrineia-data/backups/restore-$name"
+    file="/var/backups/vitrineia/restore-$name"
     rclone copyto "$BACKUP_REMOTE/$name" "$file"
     ;;
   "") echo "Uso: vitrineia-db-restore <arquivo.dump> | --remote <nome.dump> | --list-remote" >&2; exit 64 ;;

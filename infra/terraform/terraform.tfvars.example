@@ -1,14 +1,18 @@
 # Copie para terraform.tfvars (fora do Git) e ajuste. Nada aqui é segredo.
-# O token da DigitalOcean vai na variável de ambiente DIGITALOCEAN_TOKEN.
+# O token da Hostinger vai na variável de ambiente HOSTINGER_API_TOKEN.
+# Os ids de plano, data center e sistema saem de `make infra-catalog`.
 
+data_center_id        = 0 # make infra-catalog (ex.: São Paulo, se disponível)
+template_id           = 0 # make infra-catalog: Ubuntu 24.04
 acme_email            = "tech@vitrineia.app"
 deploy_ssh_public_key = "ssh-ed25519 AAAA... github-actions-deploy"
 
+# Só vale para VPS comprada pelo Terraform (ignorado numa VPS importada).
+# hostinger_plan    = "hostingercom-vps-kvm2-usd-1m"
+# payment_method_id = 123
+# hostname          = "vps.vitrineia.app"
+
 # operator_ssh_public_key_path = "~/.ssh/id_ed25519.pub"
-# region                       = "nyc3"
-# droplet_size                 = "s-2vcpu-4gb"
-# data_volume_size_gb          = 20
-# droplet_backups              = false
 
 # frontend_domain           = "vitrineia.app"
 # frontend_redirect_domains = ["www.vitrineia.app"]
@@ -17,6 +21,6 @@ deploy_ssh_public_key = "ssh-ed25519 AAAA... github-actions-deploy"
 # Restringir o SSH ao seu IP impede o deploy pelo GitHub Actions (IPs variáveis).
 # ssh_allowed_cidrs = ["0.0.0.0/0", "::/0"]
 
-# Só se o DNS do domínio estiver na DigitalOcean:
+# Só se o DNS do domínio estiver na Hostinger (substitui os registros A atuais):
 # manage_dns = true
 # dns_zone   = "vitrineia.app"

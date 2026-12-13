@@ -1,8 +1,9 @@
-# Nada aqui é segredo: chaves públicas, domínios e tamanhos. Segredos dos apps
-# ficam em /etc/vitrineia/*.env na VPS (ver docs/infra/terraform.md).
+# Nada aqui é segredo: IDs do catálogo, chaves públicas, domínios e portas. Segredos
+# dos apps ficam em /etc/vitrineia/*.env na VPS (ver docs/infra/terraform.md).
+# IDs de plano, data center e sistema: `make infra-catalog`.
 
 variable "project" {
-  description = "Prefixo dos nomes dos recursos na DigitalOcean."
+  description = "Prefixo dos nomes dos recursos na Hostinger."
   type        = string
   default     = "vitrineia"
 
@@ -13,45 +14,47 @@ variable "project" {
 }
 
 variable "environment" {
-  description = "Nome do ambiente (vai nos nomes e nas tags)."
+  description = "Nome do ambiente (vai nos nomes dos recursos)."
   type        = string
   default     = "production"
 }
 
-variable "region" {
-  description = "Região da DigitalOcean (doctl compute region list). nyc3 tem boa latência para o Brasil."
+variable "hostinger_plan" {
+  description = "Plano da VPS (id de preço do catálogo, ex.: hostingercom-vps-kvm2-usd-1m = KVM 2 mensal). Só vale para VPS comprada pelo Terraform; numa VPS importada é ignorado."
   type        = string
-  default     = "nyc3"
+  default     = "hostingercom-vps-kvm2-usd-1m"
 }
 
-variable "droplet_size" {
-  description = "Tamanho da VPS (doctl compute size list). Trocar o tamanho redimensiona no lugar, com a VPS desligada por alguns minutos."
-  type        = string
-  default     = "s-2vcpu-4gb"
-}
-
-variable "droplet_image" {
-  description = "Imagem do sistema. O cloud-init deste repo foi escrito para Ubuntu 24.04. Trocar a imagem recria a VPS."
-  type        = string
-  default     = "ubuntu-24-04-x64"
-}
-
-variable "droplet_backups" {
-  description = "Backups semanais do droplet pela DigitalOcean (+20% no preço da VPS). Não cobrem o volume de dados."
-  type        = bool
-  default     = false
-}
-
-variable "monitoring" {
-  description = "Agente de métricas da DigitalOcean (gratuito)."
-  type        = bool
-  default     = true
-}
-
-variable "data_volume_size_gb" {
-  description = "Tamanho do volume que guarda o PostgreSQL e os backups locais. Só pode crescer."
+variable "data_center_id" {
+  description = "Data center da VPS (make infra-catalog). Numa VPS importada, use o dela."
   type        = number
-  default     = 20
+
+  validation {
+    condition     = var.data_center_id >= 1
+    error_message = "Use um id de make infra-catalog."
+  }
+}
+
+variable "template_id" {
+  description = "Sistema operacional (make infra-catalog). Os scripts deste repo foram escritos para Ubuntu 24.04. Numa VPS importada, use o dela."
+  type        = number
+
+  validation {
+    condition     = var.template_id >= 1
+    error_message = "Use um id de make infra-catalog."
+  }
+}
+
+variable "hostname" {
+  description = "Hostname (FQDN) da VPS. Vazio: a Hostinger gera um (srvNNNN.hstgr.cloud)."
+  type        = string
+  default     = null
+}
+
+variable "payment_method_id" {
+  description = "Método de pagamento da compra. Vazio: o padrão da conta."
+  type        = number
+  default     = null
 }
 
 variable "operator_ssh_public_key_path" {
@@ -66,7 +69,7 @@ variable "deploy_ssh_public_key" {
 }
 
 variable "ssh_allowed_cidrs" {
-  description = "Origens liberadas na porta 22. O padrão libera tudo porque o runner do GitHub Actions não tem IP fixo; o SSH aceita só chave."
+  description = "Origens liberadas na porta 22 (ufw). O padrão libera tudo porque o runner do GitHub Actions não tem IP fixo; o SSH aceita só chave."
   type        = list(string)
   default     = ["0.0.0.0/0", "::/0"]
 }
@@ -113,13 +116,13 @@ variable "swoole_worker_num" {
 }
 
 variable "manage_dns" {
-  description = "Cria os registros A/AAAA na DigitalOcean DNS. Só ligue se o DNS do domínio estiver na DigitalOcean."
+  description = "Cria (e substitui) os registros A na DNS da Hostinger. Só ligue se a zona do domínio estiver na Hostinger: é aqui que o domínio passa a apontar para a VPS nova."
   type        = bool
   default     = false
 }
 
 variable "dns_zone" {
-  description = "Zona DNS gerenciada na DigitalOcean (usada só com manage_dns = true)."
+  description = "Zona DNS na Hostinger (usada só com manage_dns = true)."
   type        = string
   default     = "vitrineia.app"
 }

@@ -1,53 +1,18 @@
 #!/usr/bin/env bash
-# Monta o volume de dados e cria (ou reaproveita) o cluster PostgreSQL 17 nele.
-# Rodar de novo é seguro: nunca apaga nem recria um banco existente.
+# Cria (ou reaproveita) o cluster PostgreSQL 17 no disco da VPS, com o banco e o papel
+# vitrineia. Rodar de novo é seguro: nunca apaga nem recria um banco existente.
 set -Eeuo pipefail
 
-# shellcheck source=/dev/null
-. <(grep -E '^VITRINEIA_DATA_DEVICE=' /etc/vitrineia/runtime.env)
-mount_point=/mnt/vitrineia-data
-data_directory="$mount_point/postgresql/17/main"
+# Dumps locais (vitrineia-db-backup e o dump antes de cada deploy). A cópia que protege
+# de verdade é a externa, enviada pelo rclone (ver /etc/vitrineia/backup.env).
+install -d -m 0700 -o root -g root /var/backups/vitrineia
 
-echo "Aguardando o volume $VITRINEIA_DATA_DEVICE"
-for _attempt in $(seq 1 60); do [ -e "$VITRINEIA_DATA_DEVICE" ] && break; sleep 2; done
-[ -e "$VITRINEIA_DATA_DEVICE" ] || { echo "Volume não encontrado" >&2; exit 1; }
-
-# Volume novo vem formatado (ext4) pela DigitalOcean; formata só se estiver cru.
-if ! blkid "$VITRINEIA_DATA_DEVICE" >/dev/null 2>&1; then
-  mkfs.ext4 -L vitrineia-data "$VITRINEIA_DATA_DEVICE"
+# O pacote não cria o cluster sozinho (createcluster-vitrineia.conf): criamos aqui com
+# encoding e locale fixos, independentes do locale que a imagem da VPS trouxer.
+if ! pg_lsclusters --no-header | awk '$1 == "17" && $2 == "main" { found = 1 } END { exit !found }'; then
+  echo "Criando o cluster 17/main"
+  pg_createcluster 17 main --encoding=UTF8 --locale=C.UTF-8
 fi
-
-install -d -m 0755 "$mount_point"
-if ! grep -q " $mount_point " /etc/fstab; then
-  echo "$VITRINEIA_DATA_DEVICE $mount_point ext4 defaults,nofail,discard,noatime 0 2" >> /etc/fstab
-fi
-mountpoint -q "$mount_point" || mount "$mount_point"
-
-install -d -m 0700 -o root -g root "$mount_point/backups"
-install -d -m 0755 -o postgres -g postgres "$mount_point/postgresql" "$mount_point/postgresql/17"
-
-# A configuração do Debian/Ubuntu fica em /etc/postgresql (disco da VPS). Guardamos uma
-# cópia no volume para conseguir registrar o cluster de novo numa VPS recriada.
-config_backup="$mount_point/postgresql/17/etc-main"
-
-if [ ! -d /etc/postgresql/17/main ]; then
-  if [ -f "$data_directory/PG_VERSION" ]; then
-    echo "Reaproveitando o cluster existente em $data_directory"
-    [ -d "$config_backup" ] || { echo "Falta $config_backup para registrar o cluster existente" >&2; exit 1; }
-    # O pg_createcluster adota um diretório de dados existente movendo estes arquivos para /etc.
-    for config_file in postgresql.conf pg_hba.conf pg_ident.conf; do
-      install -m 0644 -o postgres -g postgres "$config_backup/$config_file" "$data_directory/$config_file"
-    done
-  else
-    echo "Criando cluster novo em $data_directory"
-  fi
-  pg_createcluster 17 main --datadir="$data_directory" --encoding=UTF8 --locale=C.UTF-8
-fi
-
-install -d -m 0755 -o postgres -g postgres "$config_backup"
-for config_file in postgresql.conf pg_hba.conf pg_ident.conf; do
-  install -m 0644 -o postgres -g postgres "/etc/postgresql/17/main/$config_file" "$config_backup/$config_file"
-done
 
 install -m 0644 /etc/vitrineia/postgresql-vitrineia.conf /etc/postgresql/17/main/conf.d/vitrineia.conf
 systemctl enable postgresql@17-main

@@ -1,6 +1,6 @@
 # ADR 0010: Infraestrutura com Terraform e deploy pelo GitHub Actions (sem Laravel Forge)
 
-- **Status:** Aceito
+- **Status:** Aceito; provedor, bootstrap e dados substituídos pelo [ADR 0011](0011-vps-hostinger.md) (Hostinger)
 - **Data:** 2026-12-13
 - **Spec:** #29
 

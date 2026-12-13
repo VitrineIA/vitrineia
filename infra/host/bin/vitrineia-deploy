@@ -72,7 +72,7 @@ install -d -o vitrineia -g vitrineia "$app_release/.next/cache"
 console "$core_release" cache:warmup
 log "cache do Symfony aquecido"
 
-# 4. Backup antes das migrations (fica no volume; não sobe para o bucket)
+# 4. Backup antes das migrations (fica na VPS, em /var/backups/vitrineia; não sobe para o bucket)
 /usr/local/sbin/vitrineia-db-backup --local-only --label "pre-deploy-$release_id"
 
 # 5. Migrations. Precisam ser compatíveis com a release anterior (expand/contract),
@@ -132,6 +132,6 @@ for component in core app; do
       [ "$base/$component/releases/$old_release" = "$current" ] || rm -rf "${base:?}/$component/releases/$old_release"
     done
 done
-find /mnt/vitrineia-data/backups -maxdepth 1 -name 'vitrineia-pre-deploy-*.dump' -mtime +14 -delete 2>/dev/null || true
+find /var/backups/vitrineia -maxdepth 1 -name 'vitrineia-pre-deploy-*.dump' -mtime +14 -delete 2>/dev/null || true
 
 log "ok: release no ar"

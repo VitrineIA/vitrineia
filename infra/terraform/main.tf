@@ -1,11 +1,9 @@
 locals {
   name = "${var.project}-${var.environment}"
-  tags = [var.project, var.environment]
 
-  # Nome do volume vira o id do disco na VPS: /dev/disk/by-id/scsi-0DO_Volume_<nome>.
-  data_volume_name = "${local.name}-data"
+  operator_ssh_key = trimspace(file(pathexpand(var.operator_ssh_public_key_path)))
 
-  # Arquivos copiados para a VPS pelo cloud-init. Ficam em infra/host para que
+  # Arquivos copiados para a VPS pelo post-install script. Ficam em infra/host para que
   # possam ser lidos, testados e reaplicados (make infra-sync-host) sem recriar a VPS.
   host_files = {
     "/usr/local/sbin/vitrineia-deploy"                      = { path = "bin/vitrineia-deploy", mode = "0755" }
@@ -41,89 +39,61 @@ locals {
       app_port          = var.app_port
       core_port         = var.core_port
       swoole_worker_num = var.swoole_worker_num
-      data_volume_name  = local.data_volume_name
     })
     "/etc/systemd/system/vitrineia-db-backup.timer" = templatefile("${path.module}/../host/systemd/vitrineia-db-backup.timer.tftpl", {
       backup_on_calendar = var.backup_on_calendar
     })
   }
 
-  user_data = templatefile("${path.module}/../cloud-init/cloud-init.yaml.tftpl", {
-    timezone             = var.timezone
-    operator_ssh_key     = trimspace(file(pathexpand(var.operator_ssh_public_key_path)))
-    deploy_ssh_key       = trimspace(var.deploy_ssh_public_key)
-    data_volume_name     = local.data_volume_name
-    ssh_allowed_cidrs    = var.ssh_allowed_cidrs
-    bootstrap_script_b64 = filebase64("${path.module}/../host/bin/vitrineia-bootstrap")
-    host_files           = { for destination, file in local.host_files : destination => { mode = file.mode, content = filebase64("${path.module}/../host/${file.path}") } }
-    generated_files      = { for destination, content in local.generated_files : destination => base64encode(content) }
+  # Script que prepara a VPS (o equivalente ao cloud-init, que a Hostinger não recebe).
+  # Roda como root logo depois da instalação do sistema numa VPS comprada pelo Terraform;
+  # numa VPS importada, roda por SSH com `make infra-bootstrap`. Sem segredos.
+  # Os arquivos vão comprimidos: a API da Hostinger limita o script a 48 KB.
+  post_install_script = templatefile("${path.module}/../host/post-install.sh.tftpl", {
+    timezone         = var.timezone
+    operator_ssh_key = base64gzip(local.operator_ssh_key)
+    deploy_ssh_key   = base64gzip(trimspace(var.deploy_ssh_public_key))
+    bootstrap_env    = base64gzip("SSH_ALLOWED_CIDRS=\"${join(" ", var.ssh_allowed_cidrs)}\"\n")
+    bootstrap_script = base64gzip(file("${path.module}/../host/bin/vitrineia-bootstrap"))
+    host_files       = { for destination, file in local.host_files : destination => { mode = file.mode, content = base64gzip(file("${path.module}/../host/${file.path}")) } }
+    generated_files  = { for destination, content in local.generated_files : destination => base64gzip(content) }
   })
 }
 
-resource "digitalocean_project" "main" {
-  name        = local.name
-  description = "VitrineIA v2 (${var.environment}). Gerenciado por Terraform em infra/terraform."
-  purpose     = "Web Application"
-  environment = var.environment == "production" ? "Production" : "Staging"
-  resources = [
-    digitalocean_droplet.main.urn,
-    digitalocean_volume.data.urn,
-    digitalocean_reserved_ip.main.urn,
-  ]
+# Chave de quem opera (vira a chave do root na VPS comprada; o bootstrap cria o
+# usuário admin com ela e desliga o login de root por SSH).
+resource "hostinger_vps_ssh_key" "operator" {
+  name = "${local.name}-operator"
+  key  = local.operator_ssh_key
 }
 
-resource "digitalocean_ssh_key" "operator" {
-  name       = "${local.name}-operator"
-  public_key = trimspace(file(pathexpand(var.operator_ssh_public_key_path)))
+resource "hostinger_vps_post_install_script" "bootstrap" {
+  name    = "${local.name}-bootstrap"
+  content = local.post_install_script
 }
 
-# Dados persistentes (PostgreSQL e backups locais). Vive fora da VPS: recriar a VPS
-# não apaga o volume, e o cloud-init da VPS nova reaproveita o banco que estiver nele.
-resource "digitalocean_volume" "data" {
-  name                     = local.data_volume_name
-  region                   = var.region
-  size                     = var.data_volume_size_gb
-  initial_filesystem_type  = "ext4"
-  initial_filesystem_label = "vitrineia-data"
-  description              = "PostgreSQL e backups locais da VitrineIA (${var.environment})"
-  tags                     = local.tags
+# Criar este recurso COMPRA uma VPS (assinatura cobrada no método de pagamento da conta).
+# Para usar uma VPS que já existe, importe antes do primeiro apply:
+#   make infra-import VPS_ID=123456   (ids em make infra-catalog)
+# O PostgreSQL fica no disco desta VPS: a proteção dos dados é o backup externo
+# diário (vitrineia-db-backup) somado aos backups da própria Hostinger.
+resource "hostinger_vps" "main" {
+  plan                   = var.hostinger_plan
+  data_center_id         = var.data_center_id
+  template_id            = var.template_id
+  hostname               = var.hostname
+  payment_method_id      = var.payment_method_id
+  post_install_script_id = tonumber(hostinger_vps_post_install_script.bootstrap.id)
+  ssh_key_ids            = [tonumber(hostinger_vps_ssh_key.operator.id)]
 
   lifecycle {
+    # O destroy cancela a assinatura e apaga o disco (com o banco). Para encerrar a
+    # VPS de propósito, veja "Destroy" em docs/infra/terraform.md.
     prevent_destroy = true
+
+    # Mudar qualquer um destes reinstalaria o sistema (template_id) ou compraria outra
+    # VPS (plan, data_center_id): perda do banco. Nada disso acontece por um apply.
+    # Mudanças em infra/host vão com `make infra-sync-host`; reinstalar é pelo hPanel.
+    ignore_changes = [plan, data_center_id, template_id, password, payment_method_id, post_install_script_id, ssh_key_ids]
   }
-}
-
-resource "digitalocean_droplet" "main" {
-  name       = local.name
-  region     = var.region
-  size       = var.droplet_size
-  image      = var.droplet_image
-  backups    = var.droplet_backups
-  monitoring = var.monitoring
-  ipv6       = true
-  ssh_keys   = [digitalocean_ssh_key.operator.fingerprint]
-  volume_ids = [digitalocean_volume.data.id]
-  user_data  = local.user_data
-  tags       = local.tags
-
-  # Redimensionar só a CPU/RAM mantém o disco e permite voltar ao tamanho anterior.
-  resize_disk       = false
-  graceful_shutdown = true
-
-  lifecycle {
-    # O user data só roda no primeiro boot. Mudar um script em infra/host não deve
-    # recriar a VPS: reaplique com `make infra-sync-host`. Para recriar de propósito:
-    # terraform apply -replace=digitalocean_droplet.main
-    ignore_changes = [user_data, ssh_keys]
-  }
-}
-
-# IP fixo: o DNS continua válido mesmo se a VPS for recriada.
-resource "digitalocean_reserved_ip" "main" {
-  region = var.region
-}
-
-resource "digitalocean_reserved_ip_assignment" "main" {
-  ip_address = digitalocean_reserved_ip.main.ip_address
-  droplet_id = digitalocean_droplet.main.id
 }

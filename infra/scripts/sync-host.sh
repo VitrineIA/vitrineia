@@ -5,7 +5,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-host="$(terraform -chdir=terraform output -raw reserved_ip)"
+host="$(terraform -chdir=terraform output -raw server_ip)"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 

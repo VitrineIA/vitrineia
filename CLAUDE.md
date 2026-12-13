@@ -13,7 +13,7 @@ Monorepo da VitrineIA v2, plataforma de inteligência comercial para e-commerce 
 | `docs/adr` | Decisões. Nova decisão estrutural = novo ADR numerado | |
 | `docs/api/openapi.yaml` | Contrato da API. **Fonte da verdade entre back e front** | |
 | `docs/specs` | Specs longas (ex.: IAM) | |
-| `infra/` | Produção: Terraform (DigitalOcean), cloud-init, units systemd e scripts da VPS | `docs/infra/terraform.md` |
+| `infra/` | Produção: Terraform (VPS Hostinger), post-install script, units systemd e scripts da VPS | `docs/infra/terraform.md` |
 
 ## Comandos
 

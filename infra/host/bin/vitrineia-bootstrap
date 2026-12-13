@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara a VPS no primeiro boot (chamado pelo cloud-init). Idempotente: pode ser
+# Prepara a VPS (chamado pelo post-install script, ver infra/host/post-install.sh.tftpl). Idempotente: pode ser
 # rodado de novo com `sudo vitrineia-bootstrap` sem perder dados.
 set -Eeuo pipefail
 exec > >(tee -a /var/log/vitrineia-bootstrap.log) 2>&1
@@ -70,7 +70,7 @@ for secret_file in /etc/vitrineia/core.env /etc/vitrineia/app.env; do
 done
 install -d -m 0750 -o deploy -g deploy /home/deploy/incoming
 
-# --- PostgreSQL no volume de dados -------------------------------------------
+# --- PostgreSQL -------------------------------------------
 /usr/local/sbin/vitrineia-setup-postgres
 
 # --- SSH, firewall e atualizações de segurança -------------------------------
@@ -96,8 +96,8 @@ install -d /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=1G\nMaxRetentionSec=30day\n' > /etc/systemd/journald.conf.d/vitrineia.conf
 systemctl restart systemd-journald
 
-# Swap de 2 GB (evita OOM em picos)
-if ! swapon --show | grep /swapfile >/dev/null; then
+# Swap de 2 GB (evita OOM em picos). Containers (testes) não aceitam swap.
+if ! systemd-detect-virt --quiet --container && ! swapon --show | grep /swapfile >/dev/null; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
@@ -110,7 +110,7 @@ systemctl enable caddy
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl restart caddy
 
-# Se já houver release (VPS recriada com deploy anterior), sobe os apps.
+# Se já houver release (bootstrap rodado de novo), sobe os apps.
 if [ -L /srv/vitrineia/core/current ] && [ -f /etc/vitrineia/core.env ]; then
   systemctl restart vitrineia-core vitrineia-messenger || true
 fi

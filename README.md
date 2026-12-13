@@ -80,7 +80,7 @@ make sh            # shell no container da API
 ## Arquitetura em 30 segundos
 
 - **Bounded contexts** em `apps/core/modules/<Contexto>` com camadas `Domain` / `Application` / `Infrastructure` / `Presentation`, no modelo do projeto de referência [guesthub](https://github.com/sahdoio/guesthub).
-- **Domínio sem framework.** Symfony e Doctrine DBAL vivem só na infraestrutura.
+- **Domínio sem framework.** Symfony e Doctrine (ORM com mapeamento XML) vivem só na infraestrutura.
 - **Comunicação entre contextos** por Integration APIs e eventos (Anti-Corruption Layer), verificada pelo **Deptrac** na CI.
 - **Multi-tenant por loja**, com papéis (Owner, Manager) e permissões granulares.
 - **Swoole**: kernel persistente entre requisições, com testes garantindo que usuário e loja não vazam entre requisições.

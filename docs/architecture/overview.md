@@ -9,7 +9,7 @@
 | Frontend web | Next.js + React (TypeScript) | Definido (ver [ADR 0004](../adr/0004-nextjs-frontend.md)) |
 | Mobile | Expo (React Native) | Futuro; pasta reservada |
 | AI Engineering | Neuron AI | Definido no documento de produto |
-| Banco de dados | PostgreSQL 17, acesso via Doctrine DBAL | Definido (ver [ADR 0006](../adr/0006-persistencia-dbal.md)) |
+| Banco de dados | PostgreSQL 17, Doctrine ORM na escrita e DBAL na leitura | Definido (ver [ADR 0007](../adr/0007-persistencia-orm.md)) |
 | Mensageria/jobs | Symfony Messenger, transporte Doctrine (PostgreSQL) | Definido para o início |
 | Autenticação | JWT curto + refresh rotativo em cookie, Google OIDC | Definido (ver [ADR 0005](../adr/0005-autenticacao.md)) |
 | Containers | Docker / Docker Compose | Definido |

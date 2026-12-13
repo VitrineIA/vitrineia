@@ -28,10 +28,14 @@ Nunca rode `composer`/`php` direto na máquina: use o container (`make sh` ou `m
 ## Regras de arquitetura (backend)
 
 1. Bounded contexts em `apps/core/modules/<BC>/{Domain,Application,Infrastructure,Presentation}`, namespace `Modules\<BC>\...`.
-2. `Domain` não importa Symfony, Doctrine nem nada fora de `Modules\Shared\Domain`.
+2. `Domain` não importa Symfony, Doctrine nem nada fora de `Modules\Shared\Domain` (o Deptrac verifica, camada `Framework`).
 3. Um BC nunca importa `Domain`/`Application` de outro BC. Use a Integration API (`Infrastructure/Integration`) ou eventos de integração. O Deptrac quebra a CI se isso acontecer.
 4. Caso de uso = `Application/Command/X.php` + `XHandler.php` (ou `Query/`). Handler roda em `TransactionManager::run()` e despacha eventos do agregado.
-5. Persistência com Doctrine DBAL + Reflector (ADR 0006). Sem ORM. Tabelas prefixadas pelo módulo.
+5. Persistência (ADR 0007): **escrita** com Doctrine ORM (repositórios `Doctrine…Repository`, mapeamento XML na `Infrastructure`, domínio sem Doctrine); **leitura** (listas, relatórios) com DBAL. Tabelas prefixadas pelo módulo. Siga as regras do ORM no Swoole em `apps/core/CLAUDE.md`; resumo:
+   - Salve (`save()`) todo agregado que você alterou e não altere o que não vai salvar: o `flush` grava tudo que estiver sujo.
+   - Nunca guarde entidade em propriedade de serviço; guarde o ID.
+   - Erro no `flush` fecha o `EntityManager`: deixe a exceção subir, não continue usando repositórios na mesma requisição.
+   - Escreveu SQL direto numa tabela do ORM? `$em->clear()` logo depois.
 6. Rota de loja: `/api/stores/{storeId}/...` + `#[RequiresPermission(Permission::X)]`. Checar **permissões**, nunca nomes de papéis.
 7. **Swoole**: nenhum estado de requisição em propriedade de serviço. Se for inevitável, implemente `ResetInterface`.
 8. IA propõe, backend autoriza: regras de consentimento, limites e permissões são determinísticas e ficam no backend.

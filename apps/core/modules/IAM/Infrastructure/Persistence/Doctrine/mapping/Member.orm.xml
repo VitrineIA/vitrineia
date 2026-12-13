@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mapeamento do ORM fora do Domain: a classe de domínio não conhece o Doctrine. Regras: docs/architecture/backend-modules.md -->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <!-- O agregado Team não tem tabela: é o conjunto de Members da loja (DoctrineTeamRepository). -->
+    <entity name="Modules\IAM\Domain\Member" table="iam_memberships">
+        <id name="storeId" type="store_id" column="store_uuid"/>
+        <id name="userId" type="user_id" column="user_uuid"/>
+        <field name="role" type="string" length="16" enum-type="Modules\IAM\Domain\ValueObject\Role"/>
+        <field name="joinedAt" type="utc_datetime" column="joined_at"/>
+    </entity>
+</doctrine-mapping>

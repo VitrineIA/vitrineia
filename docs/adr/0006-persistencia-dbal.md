@@ -1,6 +1,6 @@
 # ADR 0006: Persistência com Doctrine DBAL e reconstrução por Reflector
 
-- **Status:** Aceito
+- **Status:** Substituído pelo [ADR 0007](0007-persistencia-orm.md) (escrita com Doctrine ORM). Mantido como histórico.
 - **Data:** 2026-12-13
 
 ## Contexto

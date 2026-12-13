@@ -10,7 +10,7 @@ use Doctrine\Migrations\AbstractMigration;
 /**
  * Shared: fila do Symfony Messenger (outbox no PostgreSQL).
  */
-final class Version20261213000100 extends AbstractMigration
+final class Version20261213000100_CreateMessengerTables extends AbstractMigration
 {
     public function getDescription(): string
     {

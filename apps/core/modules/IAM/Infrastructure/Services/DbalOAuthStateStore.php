@@ -17,7 +17,7 @@ final readonly class DbalOAuthStateStore implements OAuthStateStore
 {
     private const string TTL = 'PT10M';
 
-    public function __construct(private Connection $db, private Clock $clock)
+    public function __construct(private Connection $connection, private Clock $clock)
     {
     }
 
@@ -28,7 +28,7 @@ final readonly class DbalOAuthStateStore implements OAuthStateStore
         $verifier = SecretToken::generate().SecretToken::generate(); // 86 chars, dentro de 43..128 (RFC 7636)
         $now = $this->clock->now();
 
-        $this->db->insert('iam_oauth_states', [
+        $this->connection->insert('iam_oauth_states', [
             'state_hash' => SecretToken::hash($state),
             'provider' => $provider,
             'intent' => $intent,
@@ -37,8 +37,8 @@ final readonly class DbalOAuthStateStore implements OAuthStateStore
             'redirect_to' => $redirectTo,
             'code_verifier' => $verifier,
             'nonce' => $nonce,
-            'expires_at' => Dates::toDb($now->add(new \DateInterval(self::TTL))),
-            'created_at' => Dates::toDb($now),
+            'expires_at' => Dates::toDatabase($now->add(new \DateInterval(self::TTL))),
+            'created_at' => Dates::toDatabase($now),
         ]);
 
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
@@ -51,11 +51,11 @@ final readonly class DbalOAuthStateStore implements OAuthStateStore
         if ('' === $state) {
             return null;
         }
-        $row = $this->db->fetchAssociative(
+        $row = $this->connection->fetchAssociative(
             'UPDATE iam_oauth_states SET used_at = :now
              WHERE state_hash = :h AND provider = :p AND used_at IS NULL AND expires_at > :now
              RETURNING intent, user_uuid, invitation_token, redirect_to, code_verifier, nonce',
-            ['now' => Dates::toDb($this->clock->now()), 'h' => SecretToken::hash($state), 'p' => $provider],
+            ['now' => Dates::toDatabase($this->clock->now()), 'h' => SecretToken::hash($state), 'p' => $provider],
         );
         if (false === $row) {
             return null;

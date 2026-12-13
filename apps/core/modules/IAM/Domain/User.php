@@ -63,7 +63,7 @@ final class User extends AggregateRoot
         string $subject,
         \DateTimeImmutable $now,
     ): self {
-        $identity = new ExternalIdentity($provider, $subject, $now);
+        $identity = new ExternalIdentity($id, $provider, $subject, $now);
         $user = new self($id, $email, self::normalizeName($name), null, $now, [$provider => $identity], $now, $now);
         $user->recordEvent(new UserRegistered($id, $email->value, $user->name, $provider, true));
         $user->recordEvent(new ExternalIdentityLinked($id, $provider));
@@ -143,7 +143,7 @@ final class User extends AggregateRoot
             return;
         }
 
-        $this->externalIdentities[$provider] = new ExternalIdentity($provider, $subject, $now);
+        $this->externalIdentities[$provider] = new ExternalIdentity($this->id, $provider, $subject, $now);
         $this->updatedAt = $now;
         $this->recordEvent(new ExternalIdentityLinked($this->id, $provider));
     }

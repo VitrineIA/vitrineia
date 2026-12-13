@@ -23,8 +23,8 @@ final class MessengerQueryBus implements QueryBus
     {
         try {
             return $this->handle($query);
-        } catch (HandlerFailedException $e) {
-            throw $e->getPrevious() ?? $e;
+        } catch (HandlerFailedException $exception) {
+            throw $exception->getPrevious() ?? $exception;
         }
     }
 }

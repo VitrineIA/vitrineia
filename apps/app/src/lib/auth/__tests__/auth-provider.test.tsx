@@ -19,9 +19,9 @@ function Probe() {
       <p>user:{user?.email ?? "-"}</p>
       <p>store:{activeStore?.storeName ?? "-"}</p>
       <p>can-audit:{String(can("audit.view"))}</p>
-      {stores.map((s) => (
-        <button key={s.storeId} onClick={() => setActiveStore(s.storeId)}>
-          usar {s.storeName}
+      {stores.map((store) => (
+        <button key={store.storeId} onClick={() => setActiveStore(store.storeId)}>
+          usar {store.storeName}
         </button>
       ))}
     </div>
@@ -86,11 +86,14 @@ describe("AuthProvider", () => {
   });
 
   it("restaura a loja ativa salva", async () => {
-    const b = makeStore({ storeId: "33333333-3333-4333-8333-333333333333", storeName: "Loja B" });
-    window.localStorage.setItem("vitrineia.activeStoreId", b.storeId);
+    const secondStore = makeStore({
+      storeId: "33333333-3333-4333-8333-333333333333",
+      storeName: "Loja B",
+    });
+    window.localStorage.setItem("vitrineia.activeStoreId", secondStore.storeId);
     mockApi({
       "POST /api/auth/refresh": () => jsonResponse(token),
-      "GET /api/me": () => jsonResponse(makeMe({ stores: [makeStore(), b] })),
+      "GET /api/me": () => jsonResponse(makeMe({ stores: [makeStore(), secondStore] })),
     });
     render(
       <AuthProvider>
@@ -111,7 +114,7 @@ describe("AuthProvider", () => {
       </AuthProvider>,
     );
     await screen.findByText("status:authenticated");
-    const stored = Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k));
+    const stored = Object.keys(window.localStorage).map((key) => window.localStorage.getItem(key));
     expect(stored.join("|")).not.toContain("tok");
     expect(window.sessionStorage.length).toBe(0);
   });

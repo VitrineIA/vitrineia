@@ -3,7 +3,7 @@
 import * as React from "react";
 import { getHealth } from "@/lib/api/health";
 import type { Health } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
 type State = { kind: "loading" } | { kind: "ok"; health: Health } | { kind: "down" };
 
@@ -30,7 +30,7 @@ export function ApiStatus({ className }: { className?: string }) {
   return (
     <p
       role="status"
-      className={cn("inline-flex items-center gap-2 text-xs text-muted", className)}
+      className={classNames("inline-flex items-center gap-2 text-xs text-muted", className)}
       title={
         state.kind === "ok"
           ? `Banco: ${state.health.database} · Runtime: ${state.health.runtime}`
@@ -39,7 +39,7 @@ export function ApiStatus({ className }: { className?: string }) {
     >
       <span
         aria-hidden
-        className={cn(
+        className={classNames(
           "size-2 rounded-full",
           state.kind === "ok" && "bg-success",
           state.kind === "down" && "bg-danger",

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mapeamento do ORM fora do Domain: a classe de domínio não conhece o Doctrine. Regras: docs/architecture/backend-modules.md -->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <!-- externalIdentities não é mapeado aqui: o DoctrineUserRepository carrega e sincroniza (ExternalIdentity). -->
+    <entity name="Modules\IAM\Domain\User" table="iam_users">
+        <id name="id" type="user_id" column="uuid"/>
+        <field name="email" type="email" unique="true"/>
+        <field name="name" type="string" length="120"/>
+        <field name="password" type="hashed_password" column="password_hash" nullable="true"/>
+        <field name="emailVerifiedAt" type="utc_datetime" column="email_verified_at" nullable="true"/>
+        <field name="createdAt" type="utc_datetime" column="created_at"/>
+        <field name="updatedAt" type="utc_datetime" column="updated_at"/>
+    </entity>
+</doctrine-mapping>

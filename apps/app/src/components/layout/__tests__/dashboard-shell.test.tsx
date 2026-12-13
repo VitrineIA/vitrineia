@@ -68,18 +68,18 @@ describe("DashboardShell", () => {
 
   it("troca a loja ativa pelo seletor", async () => {
     const setActiveStore = vi.fn();
-    const a = makeStore();
-    const b = makeStore({
+    const firstStore = makeStore();
+    const secondStore = makeStore({
       storeId: "33333333-3333-4333-8333-333333333333",
       storeName: "Outra Loja",
       role: "manager",
       permissions: MANAGER_PERMISSIONS,
     });
-    renderShell({ stores: [a, b], activeStore: a, setActiveStore });
+    renderShell({ stores: [firstStore, secondStore], activeStore: firstStore, setActiveStore });
 
     await userEvent.click(screen.getByRole("button", { name: /Loja ativa: Loja da Ana/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Outra Loja/ }));
-    expect(setActiveStore).toHaveBeenCalledWith(b.storeId);
+    expect(setActiveStore).toHaveBeenCalledWith(secondStore.storeId);
   });
 
   it("oferece criar loja quando o usuário não tem nenhuma", () => {

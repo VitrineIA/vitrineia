@@ -42,7 +42,7 @@ final readonly class GoogleCallbackAction
             'reason' => $result->reason,
             'intent' => $result->intent,
             'redirectTo' => $result->redirectTo,
-        ], static fn ($v) => null !== $v);
+        ], static fn ($value) => null !== $value);
 
         $response = new RedirectResponse(rtrim($this->frontendUrl, '/').'/auth/callback?'.http_build_query($query));
         $response->headers->set('Cache-Control', 'no-store');

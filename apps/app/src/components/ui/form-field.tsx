@@ -1,9 +1,9 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
-export interface FormFieldProps extends React.ComponentProps<typeof Input> {
+export interface FormFieldProperties extends React.ComponentProps<typeof Input> {
   label: string;
   name: string;
   error?: string | string[];
@@ -11,7 +11,15 @@ export interface FormFieldProps extends React.ComponentProps<typeof Input> {
 }
 
 /** Label + Input + mensagem de erro acessível (aria-invalid / aria-describedby). */
-export function FormField({ label, name, error, hint, id, className, ...props }: FormFieldProps) {
+export function FormField({
+  label,
+  name,
+  error,
+  hint,
+  id,
+  className,
+  ...props
+}: FormFieldProperties) {
   const inputId = id ?? `field-${name}`;
   const errors = Array.isArray(error) ? error : error ? [error] : [];
   const errorId = `${inputId}-error`;
@@ -20,7 +28,7 @@ export function FormField({ label, name, error, hint, id, className, ...props }:
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <div className={classNames("flex flex-col gap-2", className)}>
       <Label htmlFor={inputId}>{label}</Label>
       <Input
         id={inputId}

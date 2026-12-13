@@ -18,10 +18,10 @@ export const preferences = {
     return storage()?.getItem(PREFIX + key) ?? null;
   },
   set(key: string, value: string | null): void {
-    const s = storage();
-    if (!s) return;
-    if (value === null) s.removeItem(PREFIX + key);
-    else s.setItem(PREFIX + key, value);
+    const browserStorage = storage();
+    if (!browserStorage) return;
+    if (value === null) browserStorage.removeItem(PREFIX + key);
+    else browserStorage.setItem(PREFIX + key, value);
   },
 };
 

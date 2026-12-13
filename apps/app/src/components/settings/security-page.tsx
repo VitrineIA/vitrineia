@@ -61,7 +61,7 @@ function SecurityPageContent() {
     if (!storeId || !allowed) return;
     const controller = new AbortController();
     listAuditEvents(storeId, { page, perPage: PER_PAGE }, controller.signal)
-      .then((res) => setState({ kind: "ready", events: res.data, meta: res.meta }))
+      .then((response) => setState({ kind: "ready", events: response.data, meta: response.meta }))
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setState({ kind: "error", message: errorMessage(error) });
@@ -74,7 +74,9 @@ function SecurityPageContent() {
     if (!storeId || !allowed || !canViewMembers) return;
     const controller = new AbortController();
     listMembers(storeId, controller.signal)
-      .then((members) => setNames(Object.fromEntries(members.map((m) => [m.userId, m.name]))))
+      .then((members) =>
+        setNames(Object.fromEntries(members.map((member) => [member.userId, member.name]))),
+      )
       .catch(() => {});
     return () => controller.abort();
   }, [storeId, allowed, canViewMembers]);
@@ -113,8 +115,8 @@ function SecurityPageContent() {
         <CardContent className="pt-6">
           {state.kind === "loading" ? (
             <div className="flex flex-col gap-3" role="status" aria-label="Carregando eventos">
-              {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} className="h-10 w-full" />
               ))}
             </div>
           ) : state.kind === "error" ? (
@@ -182,7 +184,7 @@ function SecurityPageContent() {
                     variant="outline"
                     size="sm"
                     disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
+                    onClick={() => setPage((currentPage) => currentPage - 1)}
                   >
                     <ChevronLeft aria-hidden /> Anterior
                   </Button>
@@ -190,7 +192,7 @@ function SecurityPageContent() {
                     variant="outline"
                     size="sm"
                     disabled={page >= totalPages}
-                    onClick={() => setPage((p) => p + 1)}
+                    onClick={() => setPage((currentPage) => currentPage + 1)}
                   >
                     Próxima <ChevronRight aria-hidden />
                   </Button>

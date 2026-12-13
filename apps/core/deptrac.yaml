@@ -7,6 +7,10 @@ deptrac:
     - '#.*Test\.php$#'
 
   layers:
+    # Frameworks: o Domain não pode depender deles (regra 2 do CLAUDE.md). As demais camadas podem.
+    - name: Framework
+      collectors: [{ type: classLike, value: '^(Doctrine|Symfony)\\.*' }]
+
     # Shared Kernel
     - name: SharedDomain
       collectors: [{ type: classLike, value: '^Modules\\Shared\\Domain\\.*' }]
@@ -48,19 +52,20 @@ deptrac:
       collectors: [{ type: classLike, value: '^Modules\\Store\\Presentation\\.*' }]
 
   ruleset:
+    Framework: ~
     SharedDomain: ~
-    SharedApplication: [SharedDomain]
-    SharedInfrastructure: [SharedDomain, SharedApplication]
-    SharedPresentation: [SharedDomain, SharedApplication]
+    SharedApplication: [SharedDomain, Framework]
+    SharedInfrastructure: [SharedDomain, SharedApplication, Framework]
+    SharedPresentation: [SharedDomain, SharedApplication, Framework]
 
     IAMDomain: [SharedDomain]
-    IAMApplication: [IAMDomain, SharedDomain, SharedApplication]
-    IAMInfrastructure: [IAMDomain, IAMApplication, IAMIntegration, SharedDomain, SharedApplication, SharedInfrastructure, SharedPresentation, StoreIntegration]
-    IAMIntegration: [IAMDomain, SharedDomain]
-    IAMPresentation: [IAMApplication, IAMDomain, IAMInfrastructure, SharedDomain, SharedApplication, SharedPresentation]
+    IAMApplication: [IAMDomain, SharedDomain, SharedApplication, Framework]
+    IAMInfrastructure: [IAMDomain, IAMApplication, IAMIntegration, SharedDomain, SharedApplication, SharedInfrastructure, SharedPresentation, StoreIntegration, Framework]
+    IAMIntegration: [IAMDomain, SharedDomain, Framework]
+    IAMPresentation: [IAMApplication, IAMDomain, IAMInfrastructure, SharedDomain, SharedApplication, SharedPresentation, Framework]
 
     StoreDomain: [SharedDomain]
-    StoreApplication: [StoreDomain, SharedDomain, SharedApplication]
-    StoreInfrastructure: [StoreDomain, StoreApplication, StoreIntegration, SharedDomain, SharedApplication, SharedInfrastructure, IAMIntegration]
-    StoreIntegration: [StoreDomain, SharedDomain]
-    StorePresentation: [StoreApplication, StoreDomain, SharedDomain, SharedApplication, SharedPresentation]
+    StoreApplication: [StoreDomain, SharedDomain, SharedApplication, Framework]
+    StoreInfrastructure: [StoreDomain, StoreApplication, StoreIntegration, SharedDomain, SharedApplication, SharedInfrastructure, IAMIntegration, Framework]
+    StoreIntegration: [StoreDomain, SharedDomain, Framework]
+    StorePresentation: [StoreApplication, StoreDomain, SharedDomain, SharedApplication, SharedPresentation, Framework]

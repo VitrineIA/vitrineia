@@ -20,8 +20,8 @@ final readonly class HttpRequestContext implements RequestContext
 
     public function userAgent(): ?string
     {
-        $ua = $this->requestStack->getMainRequest()?->headers->get('User-Agent');
+        $userAgent = $this->requestStack->getMainRequest()?->headers->get('User-Agent');
 
-        return null === $ua ? null : mb_substr($ua, 0, 255);
+        return null === $userAgent ? null : mb_substr($userAgent, 0, 255);
     }
 }

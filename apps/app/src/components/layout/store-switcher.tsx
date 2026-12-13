@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { ROLE_LABELS } from "@/lib/labels";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
 export function StoreSwitcher({ className }: { className?: string }) {
   const { stores, activeStore, setActiveStore } = useAuth();
@@ -21,7 +21,7 @@ export function StoreSwitcher({ className }: { className?: string }) {
     return (
       <Link
         href="/lojas/nova"
-        className={cn(
+        className={classNames(
           "inline-flex h-9 items-center gap-2 rounded-md border border-dashed border-border px-3 text-sm text-muted hover:text-foreground",
           className,
         )}
@@ -34,7 +34,7 @@ export function StoreSwitcher({ className }: { className?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={cn(
+        className={classNames(
           "inline-flex h-9 max-w-64 items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm hover:bg-surface-raised",
           className,
         )}

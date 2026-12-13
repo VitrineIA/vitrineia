@@ -6,23 +6,23 @@ namespace Modules\Shared\Infrastructure\Persistence;
 
 final class Dates
 {
-    public static function toDb(\DateTimeImmutable $date): string
+    public static function toDatabase(\DateTimeImmutable $date): string
     {
         return $date->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.uP');
     }
 
-    public static function toDbOrNull(?\DateTimeImmutable $date): ?string
+    public static function toDatabaseOrNull(?\DateTimeImmutable $date): ?string
     {
-        return null === $date ? null : self::toDb($date);
+        return null === $date ? null : self::toDatabase($date);
     }
 
-    public static function fromDb(string $value): \DateTimeImmutable
+    public static function fromDatabase(string $value): \DateTimeImmutable
     {
         return new \DateTimeImmutable($value)->setTimezone(new \DateTimeZone('UTC'));
     }
 
-    public static function fromDbOrNull(mixed $value): ?\DateTimeImmutable
+    public static function fromDatabaseOrNull(mixed $value): ?\DateTimeImmutable
     {
-        return \is_string($value) ? self::fromDb($value) : null;
+        return \is_string($value) ? self::fromDatabase($value) : null;
     }
 }

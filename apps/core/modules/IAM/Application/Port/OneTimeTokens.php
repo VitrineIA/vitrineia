@@ -16,7 +16,7 @@ interface OneTimeTokens
     public const string PASSWORD_RESET = 'password_reset';
 
     /** Invalida os tokens anteriores do mesmo propósito e devolve o novo token em claro. */
-    public function issue(UserId $userId, string $purpose, \DateInterval $ttl): string;
+    public function issue(UserId $userId, string $purpose, \DateInterval $timeToLive): string;
 
     /** Consome o token (uso único). Devolve o dono ou null se inválido, usado ou expirado. */
     public function consume(string $purpose, string $plainToken): ?UserId;

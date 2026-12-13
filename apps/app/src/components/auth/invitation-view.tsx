@@ -182,14 +182,14 @@ function InvitationActions({ token, preview }: { token: string; preview: Invitat
       setActiveStore(membership.storeId);
       toast.success(`Você agora faz parte da equipe de ${membership.storeName}.`);
       router.replace("/");
-    } catch (err) {
-      if (isApiErrorCode(err, "already_member")) {
+    } catch (error) {
+      if (isApiErrorCode(error, "already_member")) {
         await reloadMe();
         toast.info("Você já faz parte desta loja.");
         router.replace("/");
         return;
       }
-      setError(errorMessage(err));
+      setError(errorMessage(error));
       setPending(false);
     }
   }

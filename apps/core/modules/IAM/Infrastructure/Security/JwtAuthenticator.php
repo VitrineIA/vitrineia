@@ -46,7 +46,7 @@ final class JwtAuthenticator extends AbstractAuthenticator implements Authentica
         return JsonResponder::error('unauthenticated', 'Sessão inválida ou expirada.', 401);
     }
 
-    public function start(Request $request, ?AuthenticationException $authException = null): Response
+    public function start(Request $request, ?AuthenticationException $authenticationException = null): Response
     {
         return JsonResponder::error('unauthenticated', 'Autenticação necessária.', 401);
     }

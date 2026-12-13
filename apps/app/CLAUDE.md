@@ -21,7 +21,7 @@ src/
 │   ├── api/                  # ÚNICO ponto de acesso à API (client, erros, tipos, recursos)
 │   ├── auth/                 # AuthProvider, useAuth/usePermissions, RequireAuth
 │   ├── storage.ts            # preferências não sensíveis (loja ativa)
-│   └── utils.ts              # cn(), datas pt-BR, safeRedirect()
+│   └── utils.ts              # classNames(), datas pt-BR, safeRedirect()
 └── test/                     # helpers de teste (mock de fetch, next/navigation, fixtures)
 ```
 

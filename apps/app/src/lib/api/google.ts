@@ -17,8 +17,8 @@ export async function getGoogleAuthUrl(input: GoogleUrlInput = {}): Promise<stri
   const body: Record<string, string> = { intent };
   if (input.invitationToken) body.invitationToken = input.invitationToken;
   if (input.redirectTo) body.redirectTo = input.redirectTo;
-  const res = await api.post<{ url: string }>("/api/auth/google/url", body, {
+  const response = await api.post<{ url: string }>("/api/auth/google/url", body, {
     auth: intent === "link",
   });
-  return res.url;
+  return response.url;
 }

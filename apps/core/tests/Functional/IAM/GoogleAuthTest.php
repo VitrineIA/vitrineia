@@ -45,7 +45,7 @@ final class GoogleAuthTest extends ApiTestCase
         self::assertStringStartsWith(self::FRONTEND.'/auth/callback?', $location);
         parse_str((string) parse_url($location, \PHP_URL_QUERY), $query);
 
-        return array_map(static fn ($v): string => \is_string($v) ? $v : '', $query);
+        return array_map(static fn ($value): string => \is_string($value) ? $value : '', $query);
     }
 
     public function test_new_user_signs_up_with_google(): void
@@ -70,7 +70,7 @@ final class GoogleAuthTest extends ApiTestCase
         $query = $this->googleFlow(new GoogleProfile('sub-123', 'novo-email@gmail.com', true, 'Ana'));
 
         self::assertSame('success', $query['status']);
-        self::assertSame(1, (int) $this->db()->fetchOne('SELECT COUNT(*) FROM iam_users'));
+        self::assertSame(1, (int) $this->connection()->fetchOne('SELECT COUNT(*) FROM iam_users'));
     }
 
     public function test_unverified_google_email_is_rejected(): void
@@ -109,7 +109,7 @@ final class GoogleAuthTest extends ApiTestCase
     {
         $this->googleFlow(new GoogleProfile('sub-1', 'joana.silva@gmail.com', true, 'J'));
 
-        self::assertSame('joana.silva', $this->db()->fetchOne('SELECT name FROM iam_users'));
+        self::assertSame('joana.silva', $this->connection()->fetchOne('SELECT name FROM iam_users'));
     }
 
     public function test_external_redirect_is_ignored(): void

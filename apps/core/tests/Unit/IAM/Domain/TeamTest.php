@@ -92,8 +92,8 @@ final class TeamTest extends TestCase
         try {
             $this->team()->changeRole($this->owner, $this->owner, Role::Manager);
             self::fail('expected last_owner');
-        } catch (IamException $e) {
-            self::assertSame('last_owner', $e->errorCode());
+        } catch (IamException $exception) {
+            self::assertSame('last_owner', $exception->errorCode());
         }
     }
 
@@ -124,8 +124,8 @@ final class TeamTest extends TestCase
         try {
             $team->leave($this->owner);
             self::fail('expected last_owner');
-        } catch (IamException $e) {
-            self::assertSame('last_owner', $e->errorCode());
+        } catch (IamException $exception) {
+            self::assertSame('last_owner', $exception->errorCode());
         }
 
         $this->expectExceptionObject(IamException::lastOwner());

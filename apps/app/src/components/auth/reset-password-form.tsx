@@ -21,7 +21,7 @@ import { errorMessage } from "@/lib/messages";
 
 const schema = z
   .object({ password: newPasswordSchema, passwordConfirmation: z.string() })
-  .refine((v) => v.password === v.passwordConfirmation, {
+  .refine((values) => values.password === values.passwordConfirmation, {
     path: ["passwordConfirmation"],
     message: "As senhas não conferem.",
   });

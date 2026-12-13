@@ -34,7 +34,7 @@ final class Team extends AggregateRoot
 
     public static function found(StoreId $storeId, UserId $owner, \DateTimeImmutable $now): self
     {
-        $team = new self($storeId, [$owner->value => new Member($owner, Role::Owner, $now)]);
+        $team = new self($storeId, [$owner->value => new Member($storeId, $owner, Role::Owner, $now)]);
         $team->recordEvent(new MemberJoined($storeId, $owner, Role::Owner, true));
 
         return $team;
@@ -85,7 +85,7 @@ final class Team extends AggregateRoot
             throw IamException::alreadyMember();
         }
 
-        $this->members[$userId->value] = new Member($userId, $role, $now);
+        $this->members[$userId->value] = new Member($this->storeId, $userId, $role, $now);
         $this->recordEvent(new MemberJoined($this->storeId, $userId, $role, false));
     }
 
@@ -132,7 +132,7 @@ final class Team extends AggregateRoot
 
     public function ownerCount(): int
     {
-        return \count(array_filter($this->members, static fn (Member $m) => Role::Owner === $m->role));
+        return \count(array_filter($this->members, static fn (Member $member) => Role::Owner === $member->role));
     }
 
     private function assertPermission(UserId $actor, Permission $permission): void

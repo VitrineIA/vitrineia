@@ -64,8 +64,8 @@ final readonly class GoogleOidcProvider implements GoogleIdentityProvider
                 'grant_type' => 'authorization_code',
                 'code_verifier' => $codeVerifier,
             ]])->toArray();
-        } catch (\Throwable $e) {
-            throw new GoogleAuthFailed('Token exchange failed.', previous: $e);
+        } catch (\Throwable $exception) {
+            throw new GoogleAuthFailed('Token exchange failed.', previous: $exception);
         }
 
         $idToken = $response['id_token'] ?? null;
@@ -76,8 +76,8 @@ final readonly class GoogleOidcProvider implements GoogleIdentityProvider
         try {
             JWT::$leeway = 60;
             $claims = JWT::decode($idToken, JWK::parseKeySet($this->jwks()));
-        } catch (\Throwable $e) {
-            throw new GoogleAuthFailed('Invalid id_token.', previous: $e);
+        } catch (\Throwable $exception) {
+            throw new GoogleAuthFailed('Invalid id_token.', previous: $exception);
         }
 
         if (!\in_array($claims->iss ?? null, self::ISSUERS, true)

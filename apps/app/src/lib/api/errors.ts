@@ -37,12 +37,12 @@ export function isApiErrorCode(error: unknown, ...codes: string[]): error is Api
 
 function isErrorBody(value: unknown): value is ErrorBody {
   if (typeof value !== "object" || value === null || !("error" in value)) return false;
-  const err = (value as { error: unknown }).error;
+  const error = (value as { error: unknown }).error;
   return (
-    typeof err === "object" &&
-    err !== null &&
-    typeof (err as { code?: unknown }).code === "string" &&
-    typeof (err as { message?: unknown }).message === "string"
+    typeof error === "object" &&
+    error !== null &&
+    typeof (error as { code?: unknown }).code === "string" &&
+    typeof (error as { message?: unknown }).message === "string"
   );
 }
 
@@ -50,7 +50,8 @@ function normalizeDetails(raw: unknown): ErrorDetails {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
   const out: ErrorDetails = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (Array.isArray(value)) out[key] = value.filter((v): v is string => typeof v === "string");
+    if (Array.isArray(value))
+      out[key] = value.filter((item): item is string => typeof item === "string");
     else if (typeof value === "string") out[key] = [value];
   }
   return out;

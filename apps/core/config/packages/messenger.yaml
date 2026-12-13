@@ -12,11 +12,18 @@ framework:
             # Fila no próprio PostgreSQL: mensagens gravadas na transação do caso de uso (outbox).
             async:
                 dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                # Sem LISTEN/NOTIFY: no PHP 8.4 o transporte chama Pdo\Pgsql::getNotify, mas o DBAL cria um PDO
+                # genérico e o worker morre em loop. Com polling (1 s) o comportamento é o mesmo, só sem o "acordar" imediato.
+                options:
+                    use_notify: false
                 retry_strategy:
                     max_retries: 5
                     delay: 2000
                     multiplier: 3
-            failed: 'doctrine://default?queue_name=failed'
+            failed:
+                dsn: 'doctrine://default?queue_name=failed'
+                options:
+                    use_notify: false
             sync: 'sync://'
 
         routing:

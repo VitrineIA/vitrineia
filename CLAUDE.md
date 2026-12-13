@@ -8,6 +8,7 @@ Monorepo da VitrineIA v2, plataforma de inteligência comercial para e-commerce 
 | --- | --- | --- |
 | `apps/core` | API Symfony 7.4 LTS + Swoole, PHP 8.4, monolito modular DDD | `apps/core/CLAUDE.md` |
 | `apps/app` | Painel Next.js (App Router) + React + Tailwind | `apps/app/CLAUDE.md` |
+| `apps/website` | Website institucional (landing, termos, privacidade), Next.js estático | `apps/website/CLAUDE.md` |
 | `apps/mobile` | Reservado (Expo). Não criar nada aqui sem spec. | |
 | `docs/architecture` | Visão geral, módulos do backend, frontend | |
 | `docs/adr` | Decisões. Nova decisão estrutural = novo ADR numerado | |
@@ -20,7 +21,7 @@ Tudo roda em Docker via `make` (veja `make help`):
 
 - `make go` sobe o ambiente; `make go-hard` zera o banco e roda seed.
 - `make test [filtro]`, `make lint`, `make stan`, `make deptrac`, `make cs-fix`.
-- `make app-test`, `make app-lint`, `make app-build` para o front.
+- `make app-test`, `make app-lint`, `make app-build` para o painel; `make website-test`, `make website-lint`, `make website-build` para o site.
 - `make console <comando>` executa `bin/console` no container.
 - `make make-migration CreateActivateTables` cria `apps/core/migrations/Version<timestamp>_CreateActivateTables.php`. O timestamp dá a ordem (o Doctrine ordena pelo nome da classe); o sufixo diz o que a migration faz, em PascalCase (`AddPhoneToIamUsers`). Não use `doctrine:migrations:generate` direto, que gera só o número.
 
@@ -82,4 +83,4 @@ Nomes por extenso, sem abreviação: é a regra 6 do Object Calisthenics ("não 
 - Não comite `.env`, chaves, tokens ou credenciais do Google/Stripe.
 - Não altere migrations já mergeadas: crie uma nova.
 - Não use `localStorage` para tokens nem `dangerouslySetInnerHTML` com dado do usuário.
-- Não prometa resultado financeiro em textos do produto ("receita atribuída" não é "receita incremental").
+- Não prometa resultado financeiro em textos do produto nem do site ("receita atribuída" não é "receita incremental").

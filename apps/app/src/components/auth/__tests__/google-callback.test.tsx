@@ -37,7 +37,7 @@ describe("GoogleCallback", () => {
   it("bloqueia redirectTo externo", async () => {
     navigation.searchParams = new URLSearchParams({ status: "success", redirectTo: "//evil.com" });
     renderWithAuth(<GoogleCallback />, { refresh: vi.fn().mockResolvedValue(makeMe()) });
-    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/painel"));
   });
 
   it.each([

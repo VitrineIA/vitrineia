@@ -59,7 +59,7 @@ describe("LoginForm", () => {
     await userEvent.type(screen.getByLabelText("E-mail"), "ana@loja.com");
     await userEvent.type(screen.getByLabelText("Senha"), "segredo123");
     await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/painel"));
   });
 
   it("mostra erro de credenciais inválidas", async () => {

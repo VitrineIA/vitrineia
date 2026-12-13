@@ -88,7 +88,7 @@ describe("InvitationView", () => {
       setActiveStore,
     });
     await userEvent.click(await screen.findByRole("button", { name: "Aceitar convite" }));
-    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/painel"));
     expect(callsTo(fetch, `POST /api/invitations/${TOKEN}/accept`)).toHaveLength(1);
     expect(reloadMe).toHaveBeenCalled();
     expect(setActiveStore).toHaveBeenCalledWith(store.storeId);

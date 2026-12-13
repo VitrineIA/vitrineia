@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { apiFieldErrors, formValues, nameSchema, validate, type FieldErrors } from "@/lib/forms";
 import { errorMessage } from "@/lib/messages";
 import { withQuery } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 const schema = z.object({ name: nameSchema });
 
@@ -53,7 +54,7 @@ export function CreateStoreForm() {
       await reloadMe();
       setActiveStore(store.id);
       toast.success(`Loja ${store.name} criada. Você é o proprietário.`);
-      router.replace("/");
+      router.replace(DASHBOARD_HOME);
     } catch (error) {
       if (isApiErrorCode(error, "email_not_verified")) setBlocked(true);
       else setFormError(errorMessage(error));

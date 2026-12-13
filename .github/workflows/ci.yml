@@ -19,7 +19,6 @@ jobs:
     outputs:
       core: ${{ steps.filter.outputs.core }}
       app: ${{ steps.filter.outputs.app }}
-      website: ${{ steps.filter.outputs.website }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -32,9 +31,6 @@ jobs:
               - '.github/workflows/ci.yml'
             app:
               - 'apps/app/**'
-            website:
-              - 'apps/website/**'
-              - '.github/workflows/ci.yml'
 
   core:
     name: Backend (Symfony + Swoole)
@@ -131,31 +127,6 @@ jobs:
           cache-dependency-path: apps/app/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
-
-  website:
-    name: Website (Next.js)
-    needs: changes
-    if: needs.changes.outputs.website == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/website
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: apps/website/package.json
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: apps/website/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

@@ -9,16 +9,19 @@ apps/app/
 ├── src/app/
 │   ├── layout.tsx              # raiz: Inter, metadata, <Providers>
 │   ├── globals.css             # tokens de design
+│   ├── (site)/                 # site público (ADR 0009): landing em /, termos, privacidade; menu e rodapé próprios
+│   ├── sitemap.ts, robots.ts   # SEO do site
 │   ├── (auth)/                 # público, layout split-screen com painel de marca
 │   │   └── login (+ cadastro, verificar-email, esqueci-senha, redefinir-senha na spec #14)
 │   ├── (dashboard)/            # área logada: <RequireAuth> + <DashboardShell>
-│   │   ├── page.tsx            # Visão geral
+│   │   ├── painel/             # Visão geral (DASHBOARD_HOME, destino após login)
 │   │   ├── clientes, oportunidades, campanhas, resultados, intelligence, club   (placeholders "Em breve")
 │   │   ├── lojas/nova          # criar loja
 │   │   └── configuracoes/{conta,equipe,seguranca}
 │   ├── auth/callback/          # retorno do Google (spec #14/#16)
 │   └── convite/[token]/        # aceitar convite (spec #14)
-├── src/components/{ui,layout,<feature>}
+├── src/components/{ui,layout,site,<feature>}
+├── src/content/site/           # textos e preços do site
 ├── src/lib/{api,auth}
 ├── Dockerfile                  # alvos dev e prod (standalone)
 └── .env.example                # NEXT_PUBLIC_API_URL

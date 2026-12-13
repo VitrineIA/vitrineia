@@ -3,10 +3,9 @@ DC=docker compose --file docker-compose.yml --env-file ./.env
 CORE=$(DC) exec core
 CORE_RUN=$(DC) run --rm --no-deps core
 APP=$(DC) exec app
-WEBSITE=$(DC) exec website
 ARGS=$(filter-out $@,$(MAKECMDGOALS))
 
-.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build website-sh website-install website-lint website-typecheck website-test website-build ps
+.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps
 
 help:
 	@echo ""
@@ -41,7 +40,6 @@ help:
 	@echo "  make paratest          Run backend tests in parallel"
 	@echo "  make test-coverage     Generate HTML coverage report"
 	@echo "  make app-test          Run frontend tests"
-	@echo "  make website-test      Run website tests"
 	@echo ""
 	@echo "Database:"
 	@echo "  make db-migrate      Run migrations"
@@ -56,14 +54,6 @@ help:
 	@echo "  make app-lint        ESLint"
 	@echo "  make app-typecheck   TypeScript"
 	@echo "  make app-build       Production build"
-	@echo ""
-	@echo "Website (apps/website, http://localhost:3002):"
-	@echo "  make website-sh          Shell in the website container"
-	@echo "  make website-install     pnpm install"
-	@echo "  make website-lint        ESLint"
-	@echo "  make website-typecheck   TypeScript"
-	@echo "  make website-test        Vitest"
-	@echo "  make website-build       Production build"
 	@echo ""
 	@echo "Generators:"
 	@echo "  make make-migration <Name>  Create an empty migration (e.g. CreateActivateTables)"
@@ -105,7 +95,6 @@ up:
 setup:
 	$(CORE) composer install
 	$(APP) pnpm install
-	$(WEBSITE) pnpm install
 
 down:
 	$(DC) --profile workers down --remove-orphans
@@ -152,7 +141,6 @@ lint:
 	make stan
 	make deptrac
 	make app-lint
-	make website-lint
 
 # Testing
 test:
@@ -205,25 +193,6 @@ app-test:
 
 app-build:
 	$(APP) pnpm build
-
-# Website (apps/website)
-website-sh:
-	$(WEBSITE) sh
-
-website-install:
-	$(WEBSITE) pnpm install
-
-website-lint:
-	$(WEBSITE) pnpm lint
-
-website-typecheck:
-	$(WEBSITE) pnpm typecheck
-
-website-test:
-	$(WEBSITE) pnpm test
-
-website-build:
-	$(WEBSITE) sh -c "NODE_ENV=production pnpm build"
 
 # Generators
 make-migration:

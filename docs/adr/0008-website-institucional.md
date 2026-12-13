@@ -1,6 +1,6 @@
 # ADR 0008: Website institucional em app próprio (apps/website)
 
-- **Status:** Aceito
+- **Status:** Substituído pelo [ADR 0009](0009-site-no-painel.md)
 - **Data:** 2026-12-13
 - **Spec:** #23
 

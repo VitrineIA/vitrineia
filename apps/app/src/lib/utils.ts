@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 export function classNames(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
@@ -36,7 +37,7 @@ export function formatDateTime(iso: string | null | undefined): string {
  * Aceita apenas caminhos relativos do próprio front (ex.: "/configuracoes/equipe").
  * Evita open redirect via `redirectTo=//evil.com` ou `https://...`.
  */
-export function safeRedirect(target: string | null | undefined, fallback = "/"): string {
+export function safeRedirect(target: string | null | undefined, fallback = DASHBOARD_HOME): string {
   if (!target || !target.startsWith("/") || target.startsWith("//") || target.startsWith("/\\")) {
     return fallback;
   }

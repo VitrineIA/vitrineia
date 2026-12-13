@@ -23,6 +23,7 @@ import {
 } from "@/lib/forms";
 import { errorMessage } from "@/lib/messages";
 import { safeRedirect, withQuery } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 const schema = z
   .object({
@@ -75,7 +76,7 @@ export function RegisterForm() {
       router.push(
         withQuery("/verificar-email", {
           email: data.email,
-          redirectTo: redirectTo !== "/" ? redirectTo : null,
+          redirectTo: redirectTo !== DASHBOARD_HOME ? redirectTo : null,
         }),
       );
     } catch (error) {
@@ -86,7 +87,9 @@ export function RegisterForm() {
     }
   }
 
-  const loginHref = withQuery("/login", { redirectTo: redirectTo !== "/" ? redirectTo : null });
+  const loginHref = withQuery("/login", {
+    redirectTo: redirectTo !== DASHBOARD_HOME ? redirectTo : null,
+  });
 
   return (
     <div className="flex flex-col gap-6">

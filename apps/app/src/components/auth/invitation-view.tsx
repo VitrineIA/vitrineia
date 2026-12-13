@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { ROLE_LABELS } from "@/lib/labels";
 import { errorMessage } from "@/lib/messages";
 import { formatDate, withQuery } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 type PreviewState =
   | { kind: "loading" }
@@ -181,12 +182,12 @@ function InvitationActions({ token, preview }: { token: string; preview: Invitat
       await reloadMe();
       setActiveStore(membership.storeId);
       toast.success(`Você agora faz parte da equipe de ${membership.storeName}.`);
-      router.replace("/");
+      router.replace(DASHBOARD_HOME);
     } catch (error) {
       if (isApiErrorCode(error, "already_member")) {
         await reloadMe();
         toast.info("Você já faz parte desta loja.");
-        router.replace("/");
+        router.replace(DASHBOARD_HOME);
         return;
       }
       setError(errorMessage(error));

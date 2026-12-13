@@ -83,7 +83,25 @@ services:
     depends_on:
       - core
 
+  # Website institucional (landing, termos, privacidade)
+  website:
+    build:
+      context: ./apps/website
+      dockerfile: Dockerfile
+      target: dev
+    image: vitrineia-website:dev
+    environment:
+      NEXT_PUBLIC_APP_URL: http://localhost:${APP_PORT:-3000}
+      NEXT_PUBLIC_SITE_URL: http://localhost:${WEBSITE_PORT:-3002}
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "${WEBSITE_PORT:-3002}:3000"
+    volumes:
+      - ./apps/website:/var/www/website
+      - vitrineia-website-node-modules:/var/www/website/node_modules
+
 volumes:
   vitrineia-db-volume:
     name: vitrineia-db-volume
   vitrineia-app-node-modules:
+  vitrineia-website-node-modules:

@@ -8,7 +8,7 @@
 O frontend inclui o painel do lojista e, depois, portais públicos (ex.: Club em `<loja>.club.vitrineia.app`) que se beneficiam de SSR.
 
 ## Decisão
-`apps/app` em Next.js (React, TypeScript), consumindo a API do `apps/core`. Hospedagem inicial na Vercel; alternativas econômicas (Node na VPS, Coolify ou Cloudflare com OpenNext) seguem a recomendação do documento de produto.
+`apps/app` em Next.js (React, TypeScript), consumindo a API do `apps/core`. Hospedagem inicial na Vercel; alternativas econômicas (Node na VPS, Coolify ou Cloudflare com OpenNext) seguem a recomendação do documento de produto. Atualização: o [ADR 0010](0010-infra-terraform.md) leva o front para a mesma VPS da API.
 
 ## Consequências
 - O app mobile futuro (Expo/React Native) compartilha a linguagem e o ecossistema React com o web: hooks, cliente de API e tipos podem virar pacotes compartilhados no monorepo, se fizer sentido.

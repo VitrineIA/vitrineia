@@ -1,0 +1,22 @@
+# Copie para terraform.tfvars (fora do Git) e ajuste. Nada aqui é segredo.
+# O token da DigitalOcean vai na variável de ambiente DIGITALOCEAN_TOKEN.
+
+acme_email            = "tech@vitrineia.app"
+deploy_ssh_public_key = "ssh-ed25519 AAAA... github-actions-deploy"
+
+# operator_ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+# region                       = "nyc3"
+# droplet_size                 = "s-2vcpu-4gb"
+# data_volume_size_gb          = 20
+# droplet_backups              = false
+
+# frontend_domain           = "vitrineia.app"
+# frontend_redirect_domains = ["www.vitrineia.app"]
+# api_domain                = "api.vitrineia.app"
+
+# Restringir o SSH ao seu IP impede o deploy pelo GitHub Actions (IPs variáveis).
+# ssh_allowed_cidrs = ["0.0.0.0/0", "::/0"]
+
+# Só se o DNS do domínio estiver na DigitalOcean:
+# manage_dns = true
+# dns_zone   = "vitrineia.app"

@@ -4,3 +4,4 @@
 - [architecture/backend-modules.md](architecture/backend-modules.md): monolito modular e DDD
 - [adr/](adr/): decisões de arquitetura
 - [specs/](specs/): specs de produto e técnicas
+- [infra/terraform.md](infra/terraform.md): produção com Terraform, cloud-init, systemd, deploy, rollback e backups

@@ -1,0 +1,37 @@
+# Gerado pelo Terraform (infra/host/caddy/Caddyfile.tftpl).
+# O Caddy emite e renova os certificados (Let's Encrypt) sozinho, assim que o DNS
+# dos domínios apontar para esta VPS. Os apps escutam só em 127.0.0.1.
+{
+	email ${acme_email}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# Site e painel (Next.js)
+${frontend_domain} {
+	encode zstd gzip
+	import security_headers
+	reverse_proxy 127.0.0.1:${app_port}
+	log
+}
+%{ for domain in frontend_redirect_domains ~}
+
+${domain} {
+	redir https://${frontend_domain}{uri} permanent
+}
+%{ endfor ~}
+
+# API (Symfony + Swoole)
+${api_domain} {
+	encode zstd gzip
+	import security_headers
+	reverse_proxy 127.0.0.1:${core_port}
+	log
+}

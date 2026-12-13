@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Prepara a VPS no primeiro boot (chamado pelo cloud-init). Idempotente: pode ser
+# rodado de novo com `sudo vitrineia-bootstrap` sem perder dados.
+set -Eeuo pipefail
+exec > >(tee -a /var/log/vitrineia-bootstrap.log) 2>&1
+echo "== vitrineia-bootstrap $(date --iso-8601=seconds)"
+
+# shellcheck source=/dev/null
+. /etc/vitrineia/bootstrap.env  # SSH_ALLOWED_CIDRS
+export DEBIAN_FRONTEND=noninteractive
+APT_INSTALL=(apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef)
+
+# --- Repositórios oficiais ---------------------------------------------------
+"${APT_INSTALL[@]}" ca-certificates curl gnupg software-properties-common lsb-release jq unzip
+install -d -m 0755 /etc/apt/keyrings
+codename="$(lsb_release -cs)"
+
+# PHP 8.4 (PPA ondrej/php, o mesmo padrão usado pelo Forge)
+if ! compgen -G "/etc/apt/sources.list.d/ondrej-*" >/dev/null; then
+  add-apt-repository -y ppa:ondrej/php
+fi
+
+# PostgreSQL 17 (PGDG)
+if [ ! -f /etc/apt/sources.list.d/pgdg.list ]; then
+  curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor --yes -o /etc/apt/keyrings/postgresql.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main" > /etc/apt/sources.list.d/pgdg.list
+fi
+
+# Node.js 22 (NodeSource), a versão de apps/app (engines.node >= 22, Dockerfile node:22)
+if [ ! -f /etc/apt/sources.list.d/nodesource.list ]; then
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
+fi
+
+# Caddy (reverse proxy com HTTPS automático)
+if [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
+  curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /etc/apt/keyrings/caddy-stable.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/caddy-stable.gpg] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main" > /etc/apt/sources.list.d/caddy-stable.list
+fi
+
+apt-get update
+
+# --- Pacotes -----------------------------------------------------------------
+"${APT_INSTALL[@]}" \
+  php8.4-cli php8.4-common php8.4-pgsql php8.4-intl php8.4-zip php8.4-opcache php8.4-mbstring php8.4-xml php8.4-curl \
+  postgresql-17 postgresql-client-17 \
+  nodejs caddy \
+  ufw fail2ban unattended-upgrades rclone
+
+# Swoole: pacote do PPA; se não existir para esta versão, compila pelo PECL.
+if ! php -m | grep -i '^swoole$' >/dev/null; then
+  if ! "${APT_INSTALL[@]}" php8.4-swoole; then
+    "${APT_INSTALL[@]}" php8.4-dev php-pear build-essential libssl-dev libcurl4-openssl-dev libbrotli-dev
+    printf '\n\n\n\n\n\n\n\n\n\n' | pecl install swoole
+    echo "extension=swoole.so" > /etc/php/8.4/mods-available/swoole.ini
+    phpenmod -v 8.4 swoole
+  fi
+fi
+php -m | grep -i '^swoole$' >/dev/null
+
+# --- Usuários e diretórios ---------------------------------------------------
+id vitrineia >/dev/null 2>&1 || useradd --system --home-dir /srv/vitrineia --shell /usr/sbin/nologin vitrineia
+install -d -m 0755 -o root -g root /srv/vitrineia /srv/vitrineia/core /srv/vitrineia/app
+install -d -m 0755 -o root -g root /srv/vitrineia/core/releases /srv/vitrineia/app/releases
+install -d -m 0750 -o vitrineia -g vitrineia /srv/vitrineia/core/shared /srv/vitrineia/core/shared/share
+install -d -m 0750 -o root -g vitrineia /etc/vitrineia
+chgrp vitrineia /etc/vitrineia/runtime.env && chmod 0640 /etc/vitrineia/runtime.env
+for secret_file in /etc/vitrineia/core.env /etc/vitrineia/app.env; do
+  if [ -f "$secret_file" ]; then chown root:vitrineia "$secret_file"; chmod 0640 "$secret_file"; fi
+done
+install -d -m 0750 -o deploy -g deploy /home/deploy/incoming
+
+# --- PostgreSQL no volume de dados -------------------------------------------
+/usr/local/sbin/vitrineia-setup-postgres
+
+# --- SSH, firewall e atualizações de segurança -------------------------------
+visudo -cf /etc/sudoers.d/vitrineia-deploy
+sshd -t && systemctl reload ssh
+
+ufw --force reset >/dev/null
+ufw default deny incoming
+ufw default allow outgoing
+for cidr in ${SSH_ALLOWED_CIDRS}; do ufw allow from "$cidr" to any port 22 proto tcp; done
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw allow 443/udp
+ufw --force enable
+
+systemctl enable --now fail2ban
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT
+# Retenção do journald: 1 GB ou 30 dias
+install -d /etc/systemd/journald.conf.d
+printf '[Journal]\nSystemMaxUse=1G\nMaxRetentionSec=30day\n' > /etc/systemd/journald.conf.d/vitrineia.conf
+systemctl restart systemd-journald
+
+# Swap de 2 GB (evita OOM em picos)
+if ! swapon --show | grep /swapfile >/dev/null; then
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# --- Serviços ----------------------------------------------------------------
+systemctl daemon-reload
+systemctl enable vitrineia-core.service vitrineia-messenger.service vitrineia-app.service
+systemctl enable --now vitrineia-db-backup.timer
+systemctl enable caddy
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl restart caddy
+
+# Se já houver release (VPS recriada com deploy anterior), sobe os apps.
+if [ -L /srv/vitrineia/core/current ] && [ -f /etc/vitrineia/core.env ]; then
+  systemctl restart vitrineia-core vitrineia-messenger || true
+fi
+[ -L /srv/vitrineia/app/current ] && systemctl restart vitrineia-app || true
+
+echo "== vitrineia-bootstrap concluído $(date --iso-8601=seconds)"
+touch /var/lib/vitrineia-bootstrap.done

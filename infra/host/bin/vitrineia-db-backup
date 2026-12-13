@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Dump do banco (pg_dump -Fc) no volume e, se configurado, cópia para fora da VPS.
+#
+#   sudo vitrineia-db-backup                       # local + bucket
+#   sudo vitrineia-db-backup --local-only --label X
+#
+# Destino externo: /etc/vitrineia/backup.env (root, 0600), formato rclone, por exemplo:
+#   RCLONE_CONFIG_OFFSITE_TYPE=s3
+#   RCLONE_CONFIG_OFFSITE_PROVIDER=DigitalOcean
+#   RCLONE_CONFIG_OFFSITE_ENDPOINT=nyc3.digitaloceanspaces.com
+#   RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=...
+#   RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=...
+#   BACKUP_REMOTE=offsite:vitrineia-backups/production
+set -Eeuo pipefail
+
+local_only=false
+label="manual"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --local-only) local_only=true ;;
+    --label) label="$2"; shift ;;
+    *) echo "Argumento desconhecido: $1" >&2; exit 64 ;;
+  esac
+  shift
+done
+[[ "$label" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Label inválido" >&2; exit 64; }
+
+backup_directory=/mnt/vitrineia-data/backups
+install -d -m 0700 "$backup_directory"
+timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+file="$backup_directory/vitrineia-${label}-${timestamp}.dump"
+[ "$label" = "scheduled" ] && file="$backup_directory/vitrineia-${timestamp}.dump"
+[[ "$label" == pre-deploy-* ]] && file="$backup_directory/vitrineia-${label}.dump"
+
+runuser -u postgres -- pg_dump --format=custom --compress=6 vitrineia > "$file.partial"
+mv "$file.partial" "$file"
+chmod 0600 "$file"
+echo "Backup local: $file ($(du -h "$file" | cut -f1))"
+
+# Retenção local dos backups agendados: 7 dias
+find "$backup_directory" -maxdepth 1 -name 'vitrineia-2*.dump' -mtime +7 -delete
+
+if [ "$local_only" = true ]; then exit 0; fi
+
+if [ ! -f /etc/vitrineia/backup.env ]; then
+  echo "AVISO: /etc/vitrineia/backup.env não existe; o backup ficou só na VPS." >&2
+  exit 2
+fi
+set -a
+# shellcheck source=/dev/null
+. /etc/vitrineia/backup.env
+set +a
+: "${BACKUP_REMOTE:?Defina BACKUP_REMOTE em /etc/vitrineia/backup.env}"
+rclone copy --no-traverse "$file" "$BACKUP_REMOTE/"
+echo "Backup enviado para $BACKUP_REMOTE/$(basename "$file")"

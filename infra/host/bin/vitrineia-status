@@ -18,10 +18,10 @@ echo "core: $(curl -s --max-time 3 "http://127.0.0.1:${VITRINEIA_CORE_PORT}/heal
 echo "app:  HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${VITRINEIA_APP_PORT}/" || echo 'sem resposta')"
 echo
 echo "== Backups locais (últimos 5)"
-ls -1t /mnt/vitrineia-data/backups/*.dump 2>/dev/null | head -5
+ls -1t /var/backups/vitrineia/*.dump 2>/dev/null | head -5
 echo
 echo "== Timer de backup"
 systemctl --no-pager list-timers vitrineia-db-backup.timer
 echo
 echo "== Disco"
-df -h / /mnt/vitrineia-data
+df -h /

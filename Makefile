@@ -6,7 +6,7 @@ APP=$(DC) exec app
 TF=terraform -chdir=infra/terraform
 ARGS=$(filter-out $@,$(MAKECMDGOALS))
 
-.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-init infra-check infra-plan infra-apply infra-output infra-env infra-sync-host infra-ssh infra-status
+.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-catalog infra-init infra-check infra-import infra-plan infra-apply infra-output infra-env infra-bootstrap infra-sync-host infra-ssh infra-status
 
 help:
 	@echo ""
@@ -57,11 +57,14 @@ help:
 	@echo "  make app-build       Production build"
 	@echo ""
 	@echo "Infra (infra/, roda na sua máquina; veja docs/infra/terraform.md):"
+	@echo "  make infra-catalog   planos, data centers, sistemas e VPS da conta Hostinger"
 	@echo "  make infra-init      terraform init"
 	@echo "  make infra-check     fmt -check + validate"
+	@echo "  make infra-import VPS_ID=N  adota uma VPS que já existe (sem compra)"
 	@echo "  make infra-plan      terraform plan (salva em infra/terraform/tfplan)"
 	@echo "  make infra-apply     aplica o tfplan revisado (cria/altera recursos pagos)"
 	@echo "  make infra-output    IP, DNS e variáveis para o GitHub"
+	@echo "  make infra-bootstrap prepara uma VPS importada (por SSH, como root)"
 	@echo "  make infra-env       envia infra/env/*.env para /etc/vitrineia na VPS"
 	@echo "  make infra-sync-host reaplica infra/host na VPS sem recriá-la"
 	@echo "  make infra-ssh       SSH como admin"
@@ -216,13 +219,20 @@ make-migration:
 	perl -pi -e "s/class $$generated /class $$named /" "apps/core/migrations/$$named.php"; \
 	echo "Criada: apps/core/migrations/$$named.php"
 
-# Infra (Terraform roda na máquina do operador; token em DIGITALOCEAN_TOKEN)
+# Infra (Terraform roda na máquina do operador; token em HOSTINGER_API_TOKEN)
+infra-catalog:
+	infra/scripts/catalog.sh
+
 infra-init:
 	$(TF) init
 
 infra-check:
 	$(TF) fmt -check -recursive
 	$(TF) validate
+
+infra-import:
+	@test -n "$(VPS_ID)" || { echo "Uso: make infra-import VPS_ID=123456 (ids em make infra-catalog)"; exit 1; }
+	$(TF) import hostinger_vps.main $(VPS_ID)
 
 infra-plan:
 	$(TF) plan -out=tfplan
@@ -233,6 +243,9 @@ infra-apply:
 infra-output:
 	$(TF) output
 
+infra-bootstrap:
+	infra/scripts/bootstrap.sh
+
 infra-env:
 	infra/scripts/push-env.sh
 
@@ -240,7 +253,7 @@ infra-sync-host:
 	infra/scripts/sync-host.sh
 
 infra-ssh:
-	ssh admin@$$($(TF) output -raw reserved_ip)
+	ssh admin@$$($(TF) output -raw server_ip)
 
 infra-status:
-	ssh admin@$$($(TF) output -raw reserved_ip) sudo vitrineia-status
+	ssh admin@$$($(TF) output -raw server_ip) sudo vitrineia-status

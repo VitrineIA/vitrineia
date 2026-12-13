@@ -1,0 +1,11 @@
+# Gerado pelo Terraform (infra/host/systemd/vitrineia-db-backup.timer.tftpl).
+[Unit]
+Description=Backup diário do PostgreSQL da VitrineIA
+
+[Timer]
+OnCalendar=${backup_on_calendar}
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

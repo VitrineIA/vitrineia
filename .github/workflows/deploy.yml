@@ -1,0 +1,228 @@
+name: Deploy
+
+# Publica o código na VPS de produção. Não roda Terraform: a VPS já precisa existir
+# (infra/terraform) e este workflow só testa, compila, envia e troca a release.
+#
+# Fica desligado até a variable DEPLOY_ENABLED = true no environment/repo. Assim,
+# um merge na main não altera produção antes de a VPS e os segredos estarem prontos.
+#
+# Rodar à mão: Actions → Deploy → Run workflow
+#   - action = deploy   publica a ref escolhida em "Use workflow from" (branch ou tag)
+#   - action = rollback volta para a release anterior já presente na VPS (ou release_id)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy (testa, compila e publica) ou rollback (volta release já presente na VPS)"
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      release_id:
+        description: "Só para rollback. Vazio = release anterior. Exemplo: 20261213T120000Z-abcdef123456"
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read  # exigido pelo ci.yml chamado (paths-filter)
+
+jobs:
+  test:
+    name: Testes (backend e frontend)
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'push' || inputs.action == 'deploy')
+    uses: ./.github/workflows/ci.yml
+    with:
+      all: true
+
+  release:
+    name: Identificação da release
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - id: release
+        run: echo "id=$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+  build-core:
+    name: Build da API (Symfony + Swoole)
+    needs: release
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/core
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: swoole, pdo_pgsql, intl, zip, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Dependências de produção
+        run: |
+          composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-progress --no-interaction
+          composer dump-autoload --no-dev --classmap-authoritative
+
+      # Em produção as variáveis vêm do systemd (/etc/vitrineia/runtime.env e core.env).
+      # O .env versionado tem valores de desenvolvimento e não pode servir de fallback.
+      - name: .env de produção (sem valores)
+        run: |
+          printf '%s\n' '# Produção: as variáveis reais vêm do systemd (EnvironmentFile). Ver docs/infra/terraform.md.' 'APP_ENV=prod' > .env
+          rm -f .env.test .env.local .env.*.local
+
+      - name: Empacotar
+        run: |
+          tar -czf "$RUNNER_TEMP/core.tar.gz" \
+            --exclude=./tests --exclude=./tools --exclude=./var --exclude=./docker \
+            --exclude=./.phpunit.cache --exclude=./phpunit.dist.xml --exclude=./phpstan.dist.neon \
+            --exclude=./deptrac.yaml --exclude=./.php-cs-fixer.dist.php --exclude=./.php-cs-fixer.cache \
+            --exclude=./CLAUDE.md --exclude=./AGENTS.md \
+            .
+          ls -lh "$RUNNER_TEMP/core.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core
+          path: ${{ runner.temp }}/core.tar.gz
+          retention-days: 14
+
+  build-app:
+    name: Build do site e painel (Next.js)
+    needs: release
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/app/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+
+      # NEXT_PUBLIC_* entram no JavaScript no build: vêm das variables do environment production.
+      - name: Build standalone
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Montar e empacotar (mesmo layout do alvo prod do Dockerfile)
+        run: |
+          test -n "${{ vars.NEXT_PUBLIC_API_URL }}" || { echo "Defina a variable NEXT_PUBLIC_API_URL"; exit 1; }
+          dist="$RUNNER_TEMP/app-dist"
+          mkdir -p "$dist/.next"
+          cp -a .next/standalone/. "$dist/"
+          cp -a .next/static "$dist/.next/static"
+          cp -a public "$dist/public"
+          test -f "$dist/server.js"
+          tar -czf "$RUNNER_TEMP/app.tar.gz" -C "$dist" .
+          ls -lh "$RUNNER_TEMP/app.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: ${{ runner.temp }}/app.tar.gz
+          retention-days: 14
+
+  deploy:
+    name: Publicar na VPS
+    needs: [release, build-core, build-app]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+    env:
+      RELEASE_ID: ${{ needs.release.outputs.id }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          # Chave do host fixada (ssh-keyscan revisado na configuração): evita MITM.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host vps\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Enviar artefatos
+        run: |
+          ssh vps "mkdir -p /home/deploy/incoming/$RELEASE_ID"
+          scp -q artifacts/core.tar.gz artifacts/app.tar.gz "vps:/home/deploy/incoming/$RELEASE_ID/"
+
+      - name: Instalar release (migrations, troca de symlink, health check local)
+        run: ssh vps "sudo /usr/local/sbin/vitrineia-deploy $RELEASE_ID"
+
+      - name: Health check público
+        id: public_health
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -fsS --max-time 5 "${{ vars.PUBLIC_HEALTH_URL }}" | grep '"status":"ok"' >/dev/null \
+              && curl -fsS --max-time 10 -o /dev/null "${{ vars.NEXT_PUBLIC_SITE_URL }}"; then
+              echo "ok na tentativa $attempt"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check público falhou"; exit 1
+
+      # Só aqui: se o vitrineia-deploy falhar, ele mesmo já voltou a release anterior.
+      - name: Rollback automático
+        if: failure() && steps.public_health.outcome == 'failure'
+        run: ssh vps "sudo /usr/local/sbin/vitrineia-rollback" || true
+
+  rollback:
+    name: Rollback manual
+    if: vars.DEPLOY_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && inputs.action == 'rollback'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host vps\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+      - name: Releases disponíveis
+        run: ssh vps "sudo /usr/local/sbin/vitrineia-rollback --list"
+      - name: Voltar
+        env:
+          TARGET_RELEASE: ${{ inputs.release_id }}
+        run: |
+          if [ -n "$TARGET_RELEASE" ]; then
+            [[ "$TARGET_RELEASE" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,40}$ ]] || { echo "release_id inválido"; exit 1; }
+            ssh vps "sudo /usr/local/sbin/vitrineia-rollback $TARGET_RELEASE"
+          else
+            ssh vps "sudo /usr/local/sbin/vitrineia-rollback"
+          fi

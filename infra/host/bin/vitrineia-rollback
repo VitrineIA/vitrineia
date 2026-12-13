@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Volta core e app para uma release que ainda está na VPS (sem recompilar).
+#
+#   sudo vitrineia-rollback            # release imediatamente anterior
+#   sudo vitrineia-rollback --list     # releases disponíveis
+#   sudo vitrineia-rollback <release-id>
+#
+# Não desfaz migrations. Se a migration da release nova não for compatível com a
+# anterior, restaure o backup pre-deploy-<id> (vitrineia-db-restore).
+set -Eeuo pipefail
+base=/srv/vitrineia
+
+exec 9>/run/vitrineia-deploy.lock
+flock -n 9 || { echo "Deploy em andamento" >&2; exit 75; }
+
+available() { find "$base/core/releases" -mindepth 1 -maxdepth 1 -type d ! -name '*.partial' -printf '%f\n' | sort -r; }
+current_id="$(basename "$(readlink -f "$base/core/current")")"
+
+if [ "${1:-}" = "--list" ]; then
+  available | while read -r release; do
+    [ "$release" = "$current_id" ] && echo "$release  <- atual" || echo "$release"
+  done
+  exit 0
+fi
+
+target_id="${1:-}"
+if [ -z "$target_id" ]; then
+  target_id="$(available | awk -v current="$current_id" 'found { print; exit } $0 == current { found = 1 }')"
+fi
+if ! [[ "$target_id" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,40}$ ]] || [ ! -d "$base/core/releases/$target_id" ] || [ ! -d "$base/app/releases/$target_id" ]; then
+  echo "Release inválida ou inexistente: '${target_id}'. Veja: sudo vitrineia-rollback --list" >&2
+  exit 1
+fi
+
+echo "Rollback: $current_id -> $target_id"
+for component in core app; do
+  ln -sfn "$base/$component/releases/$target_id" "$base/$component/current.next"
+  mv -T "$base/$component/current.next" "$base/$component/current"
+done
+systemctl restart vitrineia-core.service vitrineia-app.service vitrineia-messenger.service
+
+# shellcheck source=/dev/null
+. <(grep -E '^VITRINEIA_(CORE|APP)_PORT=' /etc/vitrineia/runtime.env)
+for _attempt in $(seq 1 30); do
+  if curl -fs --max-time 3 "http://127.0.0.1:${VITRINEIA_CORE_PORT}/health" | grep '"status":"ok"' >/dev/null \
+    && curl -fs --max-time 5 -o /dev/null "http://127.0.0.1:${VITRINEIA_APP_PORT}/"; then
+    echo "$target_id $(date --iso-8601=seconds) rollback" >> "$base/deploys.log"
+    echo "ok: $target_id no ar"
+    exit 0
+  fi
+  sleep 2
+done
+echo "Health check falhou depois do rollback. Veja: journalctl -u vitrineia-core -u vitrineia-app -n 100" >&2
+exit 1

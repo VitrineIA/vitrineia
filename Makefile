@@ -3,9 +3,10 @@ DC=docker compose --file docker-compose.yml --env-file ./.env
 CORE=$(DC) exec core
 CORE_RUN=$(DC) run --rm --no-deps core
 APP=$(DC) exec app
+TF=terraform -chdir=infra/terraform
 ARGS=$(filter-out $@,$(MAKECMDGOALS))
 
-.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps
+.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-init infra-check infra-plan infra-apply infra-output infra-env infra-sync-host infra-ssh infra-status
 
 help:
 	@echo ""
@@ -54,6 +55,17 @@ help:
 	@echo "  make app-lint        ESLint"
 	@echo "  make app-typecheck   TypeScript"
 	@echo "  make app-build       Production build"
+	@echo ""
+	@echo "Infra (infra/, roda na sua máquina; veja docs/infra/terraform.md):"
+	@echo "  make infra-init      terraform init"
+	@echo "  make infra-check     fmt -check + validate"
+	@echo "  make infra-plan      terraform plan (salva em infra/terraform/tfplan)"
+	@echo "  make infra-apply     aplica o tfplan revisado (cria/altera recursos pagos)"
+	@echo "  make infra-output    IP, DNS e variáveis para o GitHub"
+	@echo "  make infra-env       envia infra/env/*.env para /etc/vitrineia na VPS"
+	@echo "  make infra-sync-host reaplica infra/host na VPS sem recriá-la"
+	@echo "  make infra-ssh       SSH como admin"
+	@echo "  make infra-status    releases, serviços, health e backups"
 	@echo ""
 	@echo "Generators:"
 	@echo "  make make-migration <Name>  Create an empty migration (e.g. CreateActivateTables)"
@@ -203,3 +215,32 @@ make-migration:
 	mv "apps/core/migrations/$$generated.php" "apps/core/migrations/$$named.php"; \
 	perl -pi -e "s/class $$generated /class $$named /" "apps/core/migrations/$$named.php"; \
 	echo "Criada: apps/core/migrations/$$named.php"
+
+# Infra (Terraform roda na máquina do operador; token em DIGITALOCEAN_TOKEN)
+infra-init:
+	$(TF) init
+
+infra-check:
+	$(TF) fmt -check -recursive
+	$(TF) validate
+
+infra-plan:
+	$(TF) plan -out=tfplan
+
+infra-apply:
+	$(TF) apply tfplan
+
+infra-output:
+	$(TF) output
+
+infra-env:
+	infra/scripts/push-env.sh
+
+infra-sync-host:
+	infra/scripts/sync-host.sh
+
+infra-ssh:
+	ssh admin@$$($(TF) output -raw reserved_ip)
+
+infra-status:
+	ssh admin@$$($(TF) output -raw reserved_ip) sudo vitrineia-status

@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup do PostgreSQL da VitrineIA (local + envio para fora da VPS)
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vitrineia-db-backup --label scheduled
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vitrineia-db-backup

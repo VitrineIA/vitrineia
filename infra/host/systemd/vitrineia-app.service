@@ -1,0 +1,39 @@
+[Unit]
+Description=VitrineIA site e painel (Next.js standalone)
+Documentation=https://github.com/VitrineIA/vitrineia/blob/main/docs/infra/terraform.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/srv/vitrineia/app/current/server.js
+
+[Service]
+Type=simple
+User=vitrineia
+Group=vitrineia
+WorkingDirectory=/srv/vitrineia/app/current
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+EnvironmentFile=/etc/vitrineia/runtime.env
+# Opcional: o front não tem segredo de servidor hoje (NEXT_PUBLIC_* entram no build).
+EnvironmentFile=-/etc/vitrineia/app.env
+ExecStart=/usr/bin/env HOSTNAME=127.0.0.1 PORT=${VITRINEIA_APP_PORT} /usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vitrineia-app
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/vitrineia/app
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -42,6 +42,7 @@ vitrineia/
 │   ├── app/       # Site (landing) e painel do lojista · Next.js + React + Tailwind
 │   └── mobile/    # Reservado para um futuro app Expo
 ├── docs/          # Arquitetura, ADRs, contrato da API e specs
+├── infra/         # Produção: Terraform (DigitalOcean), cloud-init e systemd
 ├── .claude/       # Skills e configurações para agentes de código
 ├── CLAUDE.md      # Regras do projeto para agentes (AGENTS.md aponta para cá)
 ├── docker-compose.yml
@@ -91,6 +92,7 @@ Leia mais:
 
 - [Visão geral](docs/architecture/overview.md) · [Módulos do backend](docs/architecture/backend-modules.md) · [Frontend](docs/architecture/frontend.md)
 - [ADRs](docs/adr/) · [Spec de IAM](docs/specs/iam.md) · [OpenAPI](docs/api/openapi.yaml)
+- [Infraestrutura e deploy](docs/infra/terraform.md)
 
 ## Como trabalhamos
 

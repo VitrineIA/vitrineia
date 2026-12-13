@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Restaura o banco a partir de um dump. Para a API e o worker durante a restauração
+# e faz antes um backup de segurança do estado atual.
+#
+#   sudo vitrineia-db-restore /mnt/vitrineia-data/backups/vitrineia-20261213T063000Z.dump
+#   sudo vitrineia-db-restore --remote vitrineia-20261213T063000Z.dump   # baixa do bucket
+#   sudo vitrineia-db-restore --list-remote
+set -Eeuo pipefail
+
+load_remote() {
+  set -a
+  # shellcheck source=/dev/null
+  . /etc/vitrineia/backup.env
+  set +a
+  : "${BACKUP_REMOTE:?Defina BACKUP_REMOTE em /etc/vitrineia/backup.env}"
+}
+
+case "${1:-}" in
+  --list-remote) load_remote; rclone lsl "$BACKUP_REMOTE/"; exit 0 ;;
+  --remote)
+    load_remote
+    name="${2:?Informe o nome do arquivo no bucket}"
+    [[ "$name" =~ ^[A-Za-z0-9._-]+\.dump$ ]] || { echo "Nome inválido" >&2; exit 64; }
+    file="/mnt/vitrineia-data/backups/restore-$name"
+    rclone copyto "$BACKUP_REMOTE/$name" "$file"
+    ;;
+  "") echo "Uso: vitrineia-db-restore <arquivo.dump> | --remote <nome.dump> | --list-remote" >&2; exit 64 ;;
+  *) file="$1" ;;
+esac
+[ -f "$file" ] || { echo "Arquivo não encontrado: $file" >&2; exit 1; }
+
+read -r -p "Isto substitui o banco vitrineia pelo conteúdo de $file. Digite RESTAURAR para seguir: " answer
+[ "$answer" = "RESTAURAR" ] || { echo "Cancelado"; exit 1; }
+
+/usr/local/sbin/vitrineia-db-backup --local-only --label before-restore
+systemctl stop vitrineia-core.service vitrineia-messenger.service
+trap 'systemctl start vitrineia-core.service vitrineia-messenger.service' EXIT
+
+runuser -u postgres -- pg_restore --clean --if-exists --no-owner --role=vitrineia --single-transaction --dbname=vitrineia < "$file"
+echo "Banco restaurado de $file"

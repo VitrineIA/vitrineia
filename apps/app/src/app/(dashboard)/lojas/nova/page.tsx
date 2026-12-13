@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/coming-soon";
+import { CreateStoreForm } from "@/components/stores/create-store-form";
 
 export const metadata: Metadata = { title: "Criar loja" };
 
 export default function Page() {
-  return <ComingSoon title="Criar loja" description="Cadastre sua loja para começar." />;
+  return <CreateStoreForm />;
 }

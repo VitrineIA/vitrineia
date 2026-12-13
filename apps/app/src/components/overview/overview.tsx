@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { ROLE_LABELS } from "@/lib/labels";
+import { EmailNotVerifiedAlert } from "@/components/stores/create-store-form";
 
 function firstName(name: string | undefined): string {
   return name?.trim().split(/\s+/)[0] ?? "";
@@ -67,8 +68,9 @@ export function Overview() {
                 passa a ver as oportunidades da sua base de clientes.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <Button asChild size="lg">
+            <CardContent className="flex flex-col gap-4">
+              {user && !user.emailVerified ? <EmailNotVerifiedAlert email={user.email} /> : null}
+              <Button asChild size="lg" className="self-start">
                 <Link href="/lojas/nova">
                   Crie sua loja <ArrowRight aria-hidden />
                 </Link>

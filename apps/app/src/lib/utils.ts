@@ -42,3 +42,13 @@ export function safeRedirect(target: string | null | undefined, fallback = "/"):
   }
   return target;
 }
+
+/** Monta `path?query` ignorando valores vazios. */
+export function withQuery(path: string, params: Record<string, string | null | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) search.set(key, value);
+  }
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}

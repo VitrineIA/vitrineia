@@ -81,11 +81,11 @@ Chamada com Bearer ──▶ 401 unauthenticated ──▶ refresh (single-fligh
 ### Login com Google
 
 1. O botão chama `POST /api/auth/google/url` com `intent: "login"`, `redirectTo` e, se houver, `invitationToken`; o front faz `window.location.assign(url)`.
-2. O Google volta para a API (`/api/auth/google/callback`), que define o cookie de refresh e redireciona para `/auth/callback?status=…&reason=…&intent=…`.
-3. Em `/auth/callback`, com `status=success` o front chama `refresh()` (refresh + `/api/me`) e navega para o `redirectTo` guardado (ou `/`). Com `status=error` mostra uma mensagem por `reason` (`google_denied`, `invalid_state`, `email_not_verified`, `google_account_in_use`, `invitation_email_mismatch`, `provider_error`).
+2. O Google volta para a API (`/api/auth/google/callback`), que define o cookie de refresh (só no login) e redireciona para `/auth/callback?status=…&intent=…&reason=…&redirectTo=…`.
+3. Em `/auth/callback`, com `status=success` o front chama `refresh()` (refresh + `/api/me`) e navega para o `redirectTo` guardado (ou `/`). Com `intent=link` não há sessão nova, mas como a página recarregou o token em memória se perdeu: o mesmo refresh + `/api/me` restaura a sessão e traz `googleLinked` atualizado. Com `status=error` mostra uma mensagem por `reason` (`google_denied`, `invalid_state`, `email_not_verified`, `google_account_in_use`, `invitation_email_mismatch`, `provider_error`, `not_found`).
 4. Vincular em Configurações › Conta usa `intent: "link"` (exige Bearer); desvincular é `DELETE /api/me/google` (`last_login_method` se for o único método).
 
-O contrato documenta só `status`, `reason` e `intent` na URL do callback. Por isso o front envia `redirectTo` à API **e** guarda o mesmo caminho como preferência não sensível (`vitrineia.authRedirect`) antes de sair; no callback usa o `redirectTo` da query, se a API o repassar, ou o valor guardado. Os dois passam por `safeRedirect()`.
+A API ecoa o `redirectTo` enviado em `POST /api/auth/google/url`. O front também guarda o mesmo caminho como preferência não sensível (`vitrineia.authRedirect`) antes de sair, usado só como fallback. Os dois passam por `safeRedirect()`.
 
 ## Testes
 

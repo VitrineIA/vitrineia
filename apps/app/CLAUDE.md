@@ -65,6 +65,13 @@ await api.post("/api/auth/login", body, { auth: false });      // rota pública:
 - `next/navigation` é mockado globalmente; ajuste `navigation.pathname`/`searchParams`/`params` e verifique `navigation.router.replace`.
 - Para telas logadas, use `MockAuthProvider` com fixtures de `src/test/fixtures.ts`.
 
+## Telas de IAM (spec #14)
+
+- Públicas em `(auth)`: `/login`, `/cadastro`, `/verificar-email`, `/esqueci-senha`, `/redefinir-senha`, `/auth/callback` (Google), `/convite/[token]`.
+- Logadas: `/lojas/nova`, `/configuracoes/{conta,equipe,seguranca}`.
+- Mensagens por `error.code` em `src/lib/messages.ts`; rótulos (papéis, auditoria, motivos do Google) em `src/lib/labels.ts`.
+- Para testar ponta a ponta: `make go-hard` sobe a API em `http://localhost:8000` com o seed de dev (usuários `owner@` e `manager@vitrineia.test`; senha no seed do backend).
+
 ## Comandos
 
 ```bash

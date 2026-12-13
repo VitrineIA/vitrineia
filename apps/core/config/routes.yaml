@@ -1,0 +1,6 @@
+# Rotas por atributo em todos os bounded contexts (actions em */Presentation/Http).
+modules:
+    resource:
+        path: ../modules/
+        namespace: Modules
+    type: attribute

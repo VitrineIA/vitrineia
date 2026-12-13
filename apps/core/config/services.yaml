@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+parameters:
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # Handlers de comando/consulta: registrados nos barramentos pelo método handle().
+    _instanceof:
+        Modules\Shared\Application\CommandHandler:
+            tags: [{ name: messenger.message_handler, bus: command.bus, method: handle }]
+        Modules\Shared\Application\QueryHandler:
+            tags: [{ name: messenger.message_handler, bus: query.bus, method: handle }]
+
+    App\:
+        resource: '../src/'
+
+    # Todos os bounded contexts. Domain e DTOs não são serviços.
+    Modules\:
+        resource: '../modules/'
+        exclude:
+            - '../modules/*/Domain/'
+            - '../modules/*/Application/Command/*.php'
+            - '../modules/*/Application/Query/*.php'
+            - '../modules/*/Application/View/'
+            - '../modules/*/Application/Port/'
+            - '../modules/*/Infrastructure/IntegrationEvent/'
+            - '../modules/*/Infrastructure/Integration/Dto/'
+
+    # Handlers ficam dentro de Command/ e Query/, então são reincluídos aqui.
+    Modules\IAM\Application\Command\:
+        resource: '../modules/IAM/Application/Command/*Handler.php'
+    Modules\IAM\Application\Query\:
+        resource: '../modules/IAM/Application/Query/*Handler.php'
+    Modules\Store\Application\Command\:
+        resource: '../modules/Store/Application/Command/*Handler.php'
+    Modules\Store\Application\Query\:
+        resource: '../modules/Store/Application/Query/*Handler.php'
+
+    # Shared Kernel: portas e adaptadores
+    Modules\Shared\Domain\Clock: '@Modules\Shared\Infrastructure\SystemClock'
+    Modules\Shared\Application\EventDispatcher: '@Modules\Shared\Infrastructure\Messaging\SymfonyEventDispatcher'
+    Modules\Shared\Application\TransactionManager: '@Modules\Shared\Infrastructure\Persistence\DbalTransactionManager'
+    Modules\Shared\Application\CommandBus: '@Modules\Shared\Infrastructure\Messaging\MessengerCommandBus'
+    Modules\Shared\Application\QueryBus: '@Modules\Shared\Infrastructure\Messaging\MessengerQueryBus'
+    Modules\Shared\Application\RequestContext: '@Modules\Shared\Infrastructure\Http\HttpRequestContext'
+
+    # IAM
+    Modules\IAM\Domain\Repository\UserRepository: '@Modules\IAM\Infrastructure\Persistence\DbalUserRepository'
+    Modules\IAM\Domain\Repository\TeamRepository: '@Modules\IAM\Infrastructure\Persistence\DbalTeamRepository'
+    Modules\IAM\Domain\Repository\InvitationRepository: '@Modules\IAM\Infrastructure\Persistence\DbalInvitationRepository'
+    Modules\IAM\Domain\Service\PasswordHasher: '@Modules\IAM\Infrastructure\Services\NativePasswordHasher'
+    Modules\IAM\Application\Port\OneTimeTokens: '@Modules\IAM\Infrastructure\Services\DbalOneTimeTokens'
+    Modules\IAM\Application\Port\SessionTokens: '@Modules\IAM\Infrastructure\Services\JwtSessionTokens'
+    Modules\IAM\Application\Port\AccountNotifier: '@Modules\IAM\Infrastructure\Services\MailerAccountNotifier'
+    Modules\IAM\Application\Port\OAuthStateStore: '@Modules\IAM\Infrastructure\Services\DbalOAuthStateStore'
+    Modules\IAM\Application\Port\GoogleIdentityProvider: '@Modules\IAM\Infrastructure\Services\GoogleOidcProvider'
+    Modules\IAM\Application\Port\AuditLog: '@Modules\IAM\Infrastructure\Services\DbalAuditLog'
+    Modules\IAM\Application\Port\StoreDirectory: '@Modules\IAM\Infrastructure\Integration\StoreDirectoryAdapter'
+
+    # Store
+    Modules\Store\Domain\Repository\StoreRepository: '@Modules\Store\Infrastructure\Persistence\DbalStoreRepository'
+    Modules\Store\Application\Port\UserDirectory: '@Modules\Store\Infrastructure\Integration\UserDirectoryAdapter'
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+        # Provedor Google falso e relógio controlável nos testes funcionais.
+        Tests\Support\FakeGoogleIdentityProvider:
+            public: true
+        Modules\IAM\Application\Port\GoogleIdentityProvider: '@Tests\Support\FakeGoogleIdentityProvider'
+        Tests\Support\FrozenClock:
+            public: true
+        Modules\Shared\Domain\Clock: '@Tests\Support\FrozenClock'
+        Modules\Shared\Infrastructure\Tenancy\TenantContext:
+            public: true

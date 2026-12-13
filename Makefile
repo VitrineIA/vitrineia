@@ -97,7 +97,7 @@ setup:
 	$(APP) pnpm install
 
 down:
-	$(DC) down
+	$(DC) --profile workers down --remove-orphans
 
 restart:
 	$(DC) restart core

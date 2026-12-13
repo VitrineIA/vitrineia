@@ -1,0 +1,707 @@
+openapi: 3.1.0
+info:
+  title: VitrineIA Core API
+  version: 0.1.0
+  description: |
+    API do `apps/core` (Symfony + Swoole). Contrato inicial do módulo IAM e do módulo Store.
+
+    **Autenticação** (ver `docs/adr/0005-autenticacao.md`):
+    - `accessToken` JWT curto (15 min) retornado no corpo; enviar em `Authorization: Bearer <token>`.
+    - `refreshToken` opaco, rotativo, em cookie `vitrineia_refresh` (HttpOnly, Secure em produção, SameSite=Lax, Path=/api/auth).
+      O front chama `POST /api/auth/refresh` com `credentials: 'include'` para obter um novo access token.
+
+    **Erros** seguem sempre o formato `Error`. Códigos estáveis em `error.code`.
+servers:
+  - url: http://localhost:8000
+    description: Local (make go)
+tags:
+  - name: Health
+  - name: Auth
+  - name: Google
+  - name: Me
+  - name: Stores
+  - name: Team
+  - name: Invitations
+  - name: Audit
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Status da aplicação e do banco
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  database: { type: string, example: ok }
+                  runtime: { type: string, example: swoole }
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Cadastro com e-mail e senha
+      description: Cria o usuário e envia e-mail de verificação. Não autentica.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 4096 }
+                invitationToken: { type: string, description: Opcional. Cadastro a partir de convite. }
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/auth/email/verify:
+    post:
+      tags: [Auth]
+      summary: Confirmar e-mail com o token recebido
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '204': { description: E-mail verificado }
+        '400': { $ref: '#/components/responses/InvalidToken' }
+
+  /api/auth/email/resend:
+    post:
+      tags: [Auth]
+      summary: Reenviar e-mail de verificação
+      description: Resposta idêntica exista ou não a conta.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202': { description: Aceito }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login com e-mail e senha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Autenticado. Define o cookie de refresh.
+          headers:
+            Set-Cookie: { schema: { type: string }, description: vitrineia_refresh }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Trocar o refresh token (cookie) por um novo access token
+      description: O refresh token é rotacionado a cada uso. Reuso de token já trocado revoga a família inteira.
+      security: []
+      responses:
+        '200':
+          description: Novo access token e novo cookie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Encerrar sessão
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                allDevices: { type: boolean, default: false, description: Requer access token válido. }
+      responses:
+        '204': { description: Sessão encerrada e cookie removido }
+
+  /api/auth/password/forgot:
+    post:
+      tags: [Auth]
+      summary: Solicitar redefinição de senha
+      description: Resposta idêntica exista ou não a conta.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202': { description: Aceito }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Redefinir senha com token
+      description: Invalida todas as sessões do usuário.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 8 }
+      responses:
+        '204': { description: Senha redefinida }
+        '400': { $ref: '#/components/responses/InvalidToken' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/auth/google/url:
+    post:
+      tags: [Google]
+      summary: Obter a URL de autorização do Google
+      description: |
+        `intent=login` (padrão) não exige autenticação; `intent=link` exige Bearer e vincula o Google à conta atual.
+        O front redireciona o navegador para `url`. O Google volta para `/api/auth/google/callback`, que redireciona para
+        `${FRONTEND_URL}/auth/callback?status=success|error&reason=<code>&intent=<intent>`.
+        Em caso de sucesso no login, o cookie de refresh já vem definido: o front chama `POST /api/auth/refresh`.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                intent: { type: string, enum: [login, link], default: login }
+                invitationToken: { type: string }
+                redirectTo: { type: string, description: Caminho relativo do front para onde voltar após o callback, ex. /dashboard }
+      responses:
+        '200':
+          description: URL de autorização
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/auth/google/callback:
+    get:
+      tags: [Google]
+      summary: Retorno do Google (navegador)
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        '302':
+          description: |
+            Redireciona para o front. `reason` possíveis: `google_denied`, `invalid_state`, `email_not_verified`,
+            `google_account_in_use`, `invitation_email_mismatch`, `provider_error`.
+
+  /api/me:
+    get:
+      tags: [Me]
+      summary: Usuário autenticado, lojas e permissões
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/me/password:
+    post:
+      tags: [Me]
+      summary: Trocar (ou definir) a senha
+      description: '`currentPassword` é obrigatório quando o usuário já tem senha. Encerra as outras sessões.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '204': { description: Senha alterada }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/me/google:
+    delete:
+      tags: [Me, Google]
+      summary: Desvincular o Google
+      description: Recusado com `last_login_method` se o usuário não tiver senha.
+      responses:
+        '204': { description: Desvinculado }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/stores:
+    post:
+      tags: [Stores]
+      summary: Criar loja
+      description: Quem cria vira Owner. Exige e-mail verificado (`email_not_verified`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Store' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/stores/{storeId}:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    get:
+      tags: [Stores]
+      summary: Detalhe da loja
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Store' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/stores/{storeId}/members:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    get:
+      tags: [Team]
+      summary: Listar membros (permissão member.view)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Member' }
+
+  /api/stores/{storeId}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/StoreId' }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [Team]
+      summary: Alterar papel (apenas Owner, permissão member.role.change)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Team]
+      summary: Remover membro
+      description: Owner remove qualquer membro; Manager remove apenas Managers. O último Owner não pode ser removido (`last_owner`).
+      responses:
+        '204': { description: Removido }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/stores/{storeId}/leave:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    post:
+      tags: [Team]
+      summary: Sair da loja
+      responses:
+        '204': { description: Saiu }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/stores/{storeId}/invitations:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    get:
+      tags: [Invitations]
+      summary: Convites pendentes (permissão member.view)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Invitation' }
+    post:
+      tags: [Invitations]
+      summary: Convidar por e-mail
+      description: Owner convida Owner ou Manager; Manager convida apenas Manager. Convite expira em 7 dias.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '201':
+          description: Convite criado e e-mail enviado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Invitation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /api/stores/{storeId}/invitations/{invitationId}:
+    parameters:
+      - { $ref: '#/components/parameters/StoreId' }
+      - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Invitations]
+      summary: Revogar convite
+      responses:
+        '204': { description: Revogado }
+
+  /api/stores/{storeId}/invitations/{invitationId}/resend:
+    parameters:
+      - { $ref: '#/components/parameters/StoreId' }
+      - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Invitations]
+      summary: Reenviar convite (gera novo token e renova a validade)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Invitation' }
+
+  /api/invitations/{token}:
+    parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+    get:
+      tags: [Invitations]
+      summary: Pré-visualizar convite (público)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InvitationPreview' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/invitations/{token}/accept:
+    parameters: [ { name: token, in: path, required: true, schema: { type: string } } ]
+    post:
+      tags: [Invitations]
+      summary: Aceitar convite (usuário autenticado com o mesmo e-mail do convite)
+      responses:
+        '200':
+          description: Membro adicionado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StoreMembership' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410': { $ref: '#/components/responses/Gone' }
+
+  /api/stores/{storeId}/audit-events:
+    parameters:
+      - { $ref: '#/components/parameters/StoreId' }
+      - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: perPage, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    get:
+      tags: [Audit]
+      summary: Eventos de segurança da loja (permissão audit.view, apenas Owner)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEvent' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    StoreId:
+      name: storeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    Role:
+      type: string
+      enum: [owner, manager]
+
+    Permission:
+      type: string
+      enum:
+        - store.view
+        - store.update
+        - store.delete
+        - member.view
+        - member.invite.manager
+        - member.invite.owner
+        - member.role.change
+        - member.remove.manager
+        - member.remove.owner
+        - billing.manage
+        - audit.view
+        - integration.manage
+        - campaign.view
+        - campaign.execute
+        - analysis.view
+        - club.manage
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        emailVerified: { type: boolean }
+        hasPassword: { type: boolean }
+        googleLinked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    TokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: integer, example: 900 }
+
+    StoreMembership:
+      type: object
+      properties:
+        storeId: { type: string, format: uuid }
+        storeName: { type: string }
+        storeSlug: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/Permission' }
+
+    Me:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        stores:
+          type: array
+          items: { $ref: '#/components/schemas/StoreMembership' }
+
+    Store:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Member:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        joinedAt: { type: string, format: date-time }
+
+    Invitation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [pending, accepted, revoked, expired] }
+        invitedBy: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    InvitationPreview:
+      type: object
+      properties:
+        storeName: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [pending, accepted, revoked, expired] }
+        expiresAt: { type: string, format: date-time }
+        accountExists: { type: boolean, description: Indica se o front deve mostrar login ou cadastro. }
+
+    AuditEvent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, example: member.role_changed }
+        actorId: { type: [string, 'null'], format: uuid }
+        targetId: { type: [string, 'null'] }
+        metadata: { type: object, additionalProperties: true }
+        ip: { type: [string, 'null'] }
+        userAgent: { type: [string, 'null'] }
+        occurredAt: { type: string, format: date-time }
+
+    PageMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        perPage: { type: integer }
+        total: { type: integer }
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: |
+                validation_failed, unauthenticated, invalid_credentials, forbidden, not_found, email_taken,
+                email_not_verified, invalid_token, too_many_requests, last_owner, last_login_method,
+                already_member, invitation_pending, invitation_expired, invitation_not_pending,
+                invitation_email_mismatch, internal_error
+            message: { type: string }
+            details:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+
+  responses:
+    ValidationFailed:
+      description: Dados inválidos (`validation_failed`, com `details` por campo)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unauthenticated:
+      description: Sem autenticação válida (`unauthenticated`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    InvalidCredentials:
+      description: Credenciais inválidas (`invalid_credentials`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: Sem permissão (`forbidden`, `email_not_verified`, `invitation_email_mismatch`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Não encontrado, inclusive loja de outro tenant (`not_found`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Conflict:
+      description: Conflito de regra (`email_taken`, `last_owner`, `last_login_method`, `already_member`, `invitation_pending`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Gone:
+      description: Convite expirado/revogado (`invitation_expired`, `invitation_not_pending`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    InvalidToken:
+      description: Token inválido, expirado ou já usado (`invalid_token`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    TooManyRequests:
+      description: Limite de tentativas (`too_many_requests`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }

@@ -4,14 +4,15 @@
 
 | Camada | Tecnologia | Status |
 | --- | --- | --- |
-| Backend | Symfony (PHP 8.4+) | Definido |
+| Backend | Symfony 7.4 LTS (PHP 8.4) | Definido |
 | Runtime do backend | Swoole, via Symfony Runtime | Definido (ver [ADR 0002](../adr/0002-symfony-swoole.md)) |
 | Frontend web | Next.js + React (TypeScript) | Definido (ver [ADR 0004](../adr/0004-nextjs-frontend.md)) |
 | Mobile | Expo (React Native) | Futuro; pasta reservada |
 | AI Engineering | Neuron AI | Definido no documento de produto |
-| Banco de dados | PostgreSQL | Proposta |
-| Mensageria/jobs | Symfony Messenger | Proposta; transporte a definir |
-| Containers | Docker / Docker Compose | Proposta |
+| Banco de dados | PostgreSQL 17, acesso via Doctrine DBAL | Definido (ver [ADR 0006](../adr/0006-persistencia-dbal.md)) |
+| Mensageria/jobs | Symfony Messenger, transporte Doctrine (PostgreSQL) | Definido para o início |
+| Autenticação | JWT curto + refresh rotativo em cookie, Google OIDC | Definido (ver [ADR 0005](../adr/0005-autenticacao.md)) |
+| Containers | Docker / Docker Compose | Definido |
 
 > O runtime mudou de FrankenPHP para **Swoole** em 2026-12-12; o frontend segue em **Next.js**. O documento de produto no Notion já reflete isso.
 

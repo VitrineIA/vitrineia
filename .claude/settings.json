@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make:*)",
+      "Bash(docker compose:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(pnpm --dir apps/app lint:*)",
+      "Bash(pnpm --dir apps/app typecheck:*)",
+      "Bash(pnpm --dir apps/app test:*)",
+      "Bash(pnpm --dir apps/app build:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./apps/core/.env.local)",
+      "Read(./apps/app/.env.local)"
+    ]
+  }
+}

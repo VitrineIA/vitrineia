@@ -1,0 +1,28 @@
+# SO / IDE
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Ambiente
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# PHP (apps/core)
+apps/core/vendor/
+apps/core/var/
+apps/core/.phpunit.cache/
+apps/core/.php-cs-fixer.cache
+apps/core/coverage/
+apps/core/config/jwt/*.pem
+
+# Node (apps/app)
+node_modules/
+apps/app/.next/
+apps/app/out/
+apps/app/coverage/
+apps/app/next-env.d.ts
+*.tsbuildinfo

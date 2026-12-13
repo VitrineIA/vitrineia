@@ -1,0 +1,23 @@
+name: Spec
+description: Especificação de uma fatia implementável
+title: "[Módulo] "
+labels: [spec]
+body:
+  - type: textarea
+    id: contexto
+    attributes: { label: Contexto, description: Por que isso existe. Links para docs/specs e ADRs. }
+    validations: { required: true }
+  - type: textarea
+    id: escopo
+    attributes: { label: Escopo, description: O que entra. }
+    validations: { required: true }
+  - type: textarea
+    id: fora
+    attributes: { label: Fora de escopo }
+  - type: textarea
+    id: aceite
+    attributes: { label: Critérios de aceite, description: Checklist verificável (- [ ] ...). }
+    validations: { required: true }
+  - type: textarea
+    id: notas
+    attributes: { label: Notas técnicas e dependências }

@@ -1,0 +1,29 @@
+framework:
+    messenger:
+        default_bus: messenger.bus.default
+        buses:
+            messenger.bus.default: ~
+            # Barramentos síncronos dos casos de uso (CQRS leve). Transações ficam nos handlers.
+            command.bus: ~
+            query.bus: ~
+
+        failure_transport: failed
+        transports:
+            # Fila no próprio PostgreSQL: mensagens gravadas na transação do caso de uso (outbox).
+            async:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                retry_strategy:
+                    max_retries: 5
+                    delay: 2000
+                    multiplier: 3
+            failed: 'doctrine://default?queue_name=failed'
+            sync: 'sync://'
+
+        routing:
+            Symfony\Component\Mailer\Messenger\SendEmailMessage: async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async: 'sync://'

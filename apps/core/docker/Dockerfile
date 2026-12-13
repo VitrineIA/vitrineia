@@ -8,7 +8,6 @@ RUN install-php-extensions swoole pdo_pgsql intl zip opcache pcntl \
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /var/www/core
-ENV APP_RUNTIME=Runtime\\Swoole\\Runtime
 
 # ---- dev: código montado por volume ----
 FROM base AS dev

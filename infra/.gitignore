@@ -1,0 +1,13 @@
+# Terraform: state, planos e variáveis locais nunca vão para o Git
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfplan
+terraform/tfplan
+terraform/terraform.tfvars
+terraform/*.auto.tfvars
+terraform/crash.log
+terraform/.terraform.tfstate.lock.info
+
+# Segredos dos apps (enviados por SSH com make infra-env)
+env/*.env

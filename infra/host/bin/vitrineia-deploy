@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Publica uma release já compilada pelo GitHub Actions. Não usa Terraform.
+#
+#   sudo vitrineia-deploy <release-id>
+#
+# Espera /home/deploy/incoming/<release-id>/{core,app}.tar.gz. Passos:
+#   1. confere segredos  2. extrai em releases/<id>  3. aquece o cache do Symfony
+#   4. backup do banco   5. migrations  6. troca os symlinks current
+#   7. reinicia os serviços  8. health check (falhou? volta os symlinks)
+set -Eeuo pipefail
+
+release_id="${1:-}"
+if ! [[ "$release_id" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,40}$ ]]; then
+  echo "Uso: vitrineia-deploy <AAAAMMDDTHHMMSSZ-sha>" >&2
+  exit 64
+fi
+
+incoming="/home/deploy/incoming/$release_id"
+base=/srv/vitrineia
+keep_releases=5
+required_secrets=(APP_SECRET JWT_SECRET MAILER_DSN MAILER_FROM GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET)
+
+exec 9>/run/vitrineia-deploy.lock
+flock -n 9 || { echo "Outro deploy em andamento" >&2; exit 75; }
+
+log() { echo "[deploy $release_id] $*"; }
+
+# shellcheck source=/dev/null
+. <(grep -E '^VITRINEIA_(CORE|APP)_PORT=' /etc/vitrineia/runtime.env)
+
+# 1. Segredos presentes (valor vazio também barra)
+[ -f /etc/vitrineia/core.env ] || { echo "Falta /etc/vitrineia/core.env (make infra-env)" >&2; exit 1; }
+for secret_name in "${required_secrets[@]}"; do
+  grep -Eq "^${secret_name}=.+" /etc/vitrineia/core.env || { echo "Falta $secret_name em /etc/vitrineia/core.env" >&2; exit 1; }
+done
+
+for component in core app; do
+  if [ "$(readlink -f "$base/$component/current" 2>/dev/null)" = "$base/$component/releases/$release_id" ]; then
+    echo "A release $release_id já está no ar" >&2; exit 1
+  fi
+  [ -f "$incoming/$component.tar.gz" ] || { echo "Falta $incoming/$component.tar.gz" >&2; exit 1; }
+done
+
+console() {
+  systemd-run --quiet --wait --pipe --collect --service-type=exec \
+    -p User=vitrineia -p Group=vitrineia \
+    -p EnvironmentFile=/etc/vitrineia/runtime.env -p EnvironmentFile=/etc/vitrineia/core.env \
+    -p WorkingDirectory="$1" \
+    /usr/bin/php bin/console "${@:2}" --no-interaction
+}
+
+# 2. Extração (código pertence ao root; só var/ e .next/cache são graváveis pelo app)
+for component in core app; do
+  target="$base/$component/releases/$release_id"
+  staging="$target.partial"
+  rm -rf "$staging"
+  install -d -m 0755 "$staging"
+  tar -xzf "$incoming/$component.tar.gz" -C "$staging" --no-same-owner
+  chown -R root:root "$staging"
+  chmod -R go-w "$staging"
+  rm -rf "$target"
+  mv "$staging" "$target"
+  log "$component extraído em $target"
+done
+
+core_release="$base/core/releases/$release_id"
+app_release="$base/app/releases/$release_id"
+install -d -o vitrineia -g vitrineia "$core_release/var"
+install -d -o vitrineia -g vitrineia "$app_release/.next/cache"
+
+# 3. Cache do Symfony com as variáveis reais
+console "$core_release" cache:warmup
+log "cache do Symfony aquecido"
+
+# 4. Backup antes das migrations (fica no volume; não sobe para o bucket)
+/usr/local/sbin/vitrineia-db-backup --local-only --label "pre-deploy-$release_id"
+
+# 5. Migrations. Precisam ser compatíveis com a release anterior (expand/contract),
+#    porque o rollback de código não desfaz migrations.
+console "$core_release" doctrine:migrations:migrate --allow-no-migration
+log "migrations aplicadas"
+
+# 6. Troca atômica dos symlinks
+previous_core="$(readlink -f "$base/core/current" 2>/dev/null || true)"
+previous_app="$(readlink -f "$base/app/current" 2>/dev/null || true)"
+switch_to() {
+  local component="$1" target="$2"
+  ln -sfn "$target" "$base/$component/current.next"
+  mv -T "$base/$component/current.next" "$base/$component/current"
+}
+switch_to core "$core_release"
+switch_to app "$app_release"
+
+# 7. Reinício
+restart_services() {
+  systemctl restart vitrineia-core.service vitrineia-app.service
+  systemctl restart vitrineia-messenger.service
+}
+restart_services
+
+# 8. Health check local
+healthy() {
+  for _attempt in $(seq 1 30); do
+    if curl -fs --max-time 3 "http://127.0.0.1:${VITRINEIA_CORE_PORT}/health" | grep '"status":"ok"' >/dev/null \
+      && curl -fs --max-time 5 -o /dev/null "http://127.0.0.1:${VITRINEIA_APP_PORT}/"; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+if ! healthy; then
+  log "health check falhou; voltando para a release anterior"
+  journalctl -u vitrineia-core -u vitrineia-app -n 50 --no-pager || true
+  if [ -n "$previous_core" ] && [ -d "$previous_core" ]; then switch_to core "$previous_core"; fi
+  if [ -n "$previous_app" ] && [ -d "$previous_app" ]; then switch_to app "$previous_app"; fi
+  restart_services || true
+  # A release que falhou sai da lista para não ser escolhida num rollback.
+  rm -rf "${core_release:?}" "${app_release:?}"
+  exit 1
+fi
+
+echo "$release_id $(date --iso-8601=seconds)" >> "$base/deploys.log"
+rm -rf "$incoming"
+
+# Limpeza: mantém as últimas releases (nunca apaga a atual)
+for component in core app; do
+  current="$(readlink -f "$base/$component/current")"
+  find "$base/$component/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r | tail -n +$((keep_releases + 1)) |
+    while read -r old_release; do
+      [ "$base/$component/releases/$old_release" = "$current" ] || rm -rf "${base:?}/$component/releases/$old_release"
+    done
+done
+find /mnt/vitrineia-data/backups -maxdepth 1 -name 'vitrineia-pre-deploy-*.dump' -mtime +14 -delete 2>/dev/null || true
+
+log "ok: release no ar"

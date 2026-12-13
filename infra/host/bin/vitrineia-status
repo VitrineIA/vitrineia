@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Resumo do estado da VPS: releases, serviços, health e últimos backups.
+set -uo pipefail
+base=/srv/vitrineia
+# shellcheck source=/dev/null
+. <(grep -E '^VITRINEIA_(CORE|APP)_PORT=' /etc/vitrineia/runtime.env)
+
+echo "== Releases"
+for component in core app; do
+  printf '%-5s %s\n' "$component" "$(basename "$(readlink -f "$base/$component/current" 2>/dev/null)" 2>/dev/null || echo '(nenhuma)')"
+done
+echo
+echo "== Serviços"
+systemctl --no-pager --plain list-units 'vitrineia-*' caddy.service 'postgresql@*' --all
+echo
+echo "== Health"
+echo "core: $(curl -s --max-time 3 "http://127.0.0.1:${VITRINEIA_CORE_PORT}/health" || echo 'sem resposta')"
+echo "app:  HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${VITRINEIA_APP_PORT}/" || echo 'sem resposta')"
+echo
+echo "== Backups locais (últimos 5)"
+ls -1t /mnt/vitrineia-data/backups/*.dump 2>/dev/null | head -5
+echo
+echo "== Timer de backup"
+systemctl --no-pager list-timers vitrineia-db-backup.timer
+echo
+echo "== Disco"
+df -h / /mnt/vitrineia-data

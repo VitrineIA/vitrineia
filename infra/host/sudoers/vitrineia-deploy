@@ -1,0 +1,4 @@
+# O usuário deploy (GitHub Actions) só pode publicar, voltar versão e ver o status.
+# Os scripts validam os argumentos; o deploy não tem sudo para mais nada.
+Defaults:deploy !requiretty
+deploy ALL=(root) NOPASSWD: /usr/local/sbin/vitrineia-deploy, /usr/local/sbin/vitrineia-rollback, /usr/local/sbin/vitrineia-status

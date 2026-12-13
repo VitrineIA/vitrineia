@@ -231,7 +231,7 @@ describe("TeamPage", () => {
     lastOwner = false;
     dialog = screen.getByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Sair da loja" }));
-    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith("/painel"));
     expect(reloadMe).toHaveBeenCalled();
   });
 });

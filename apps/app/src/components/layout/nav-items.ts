@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/api/types";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 export interface NavChild {
   title: string;
@@ -26,7 +27,7 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { title: "Visão geral", href: "/", icon: LayoutDashboard },
+  { title: "Visão geral", href: DASHBOARD_HOME, icon: LayoutDashboard },
   { title: "Clientes", href: "/clientes", icon: Users },
   { title: "Oportunidades", href: "/oportunidades", icon: Target },
   { title: "Campanhas", href: "/campanhas", icon: Megaphone },
@@ -50,6 +51,5 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export function isActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }

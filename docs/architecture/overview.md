@@ -22,8 +22,7 @@
 vitrineia/
 ├── apps/
 │   ├── core/          # API Symfony (monolito modular)
-│   ├── app/           # Painel do lojista e portais (Next.js)
-│   ├── website/       # Site institucional estático (Next.js), ver ADR 0008
+│   ├── app/           # Site público, painel do lojista e portais (Next.js), ver ADR 0009
 │   └── mobile/        # Reservado (Expo), apenas .gitkeep
 ├── docs/
 │   ├── architecture/  # Visão geral e convenções
@@ -36,7 +35,7 @@ vitrineia/
 └── Makefile
 ```
 
-Cada app é independente em dependências e build (Composer em `apps/core`, pnpm em `apps/app` e `apps/website`). A raiz orquestra ambiente local, CI e regras de agentes. Ver [ADR 0001](../adr/0001-monorepo.md).
+Cada app é independente em dependências e build (Composer em `apps/core`, pnpm em `apps/app`). A raiz orquestra ambiente local, CI e regras de agentes. Ver [ADR 0001](../adr/0001-monorepo.md).
 
 ## Fluxo de alto nível
 

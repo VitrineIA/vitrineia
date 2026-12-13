@@ -52,6 +52,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { ROLE_LABELS } from "@/lib/labels";
 import { errorMessage } from "@/lib/messages";
 import { formatDate, initials } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 type Load<T> =
   { kind: "loading" } | { kind: "ready"; data: T } | { kind: "error"; message: string };
@@ -171,7 +172,7 @@ function TeamPageContent() {
       toast.success(`Você saiu de ${activeStore?.storeName}.`);
       setLeaveOpen(false);
       await reloadMe();
-      router.replace("/");
+      router.replace(DASHBOARD_HOME);
     } catch (error) {
       toast.error(
         errorMessage(error, {

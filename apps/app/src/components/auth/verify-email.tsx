@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { emailSchema, formValues, validate, type FieldErrors } from "@/lib/forms";
 import { errorMessage } from "@/lib/messages";
 import { safeRedirect, withQuery } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 type VerifyState = { kind: "verifying" } | { kind: "success" } | { kind: "error"; message: string };
 
@@ -70,7 +71,7 @@ function ConfirmToken({ token, redirectTo }: { token: string; redirectTo: string
           <Link
             href={withQuery("/login", {
               aviso: "email-verificado",
-              redirectTo: redirectTo !== "/" ? redirectTo : null,
+              redirectTo: redirectTo !== DASHBOARD_HOME ? redirectTo : null,
             })}
           >
             Entrar
@@ -159,7 +160,10 @@ export function VerifyEmail() {
       <p className="text-center text-sm text-muted">
         Já confirmou?{" "}
         <Link
-          href={withQuery("/login", { redirectTo: redirectTo !== "/" ? redirectTo : null, email })}
+          href={withQuery("/login", {
+            redirectTo: redirectTo !== DASHBOARD_HOME ? redirectTo : null,
+            email,
+          })}
           className="font-medium text-primary hover:underline"
         >
           Entrar

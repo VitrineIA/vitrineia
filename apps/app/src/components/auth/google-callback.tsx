@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { GOOGLE_ERROR_FALLBACK, GOOGLE_ERROR_MESSAGES } from "@/lib/labels";
 import { AUTH_REDIRECT_KEY, preferences } from "@/lib/storage";
 import { safeRedirect } from "@/lib/utils";
+import { DASHBOARD_HOME } from "@/lib/routes";
 
 /**
  * Retorno do Google: `/auth/callback?status=success|error&intent=login|link&reason=<code>&redirectTo=<path>`.
@@ -30,7 +31,7 @@ export function GoogleCallback() {
   const [sessionMissing, setSessionMissing] = React.useState(false);
   const started = React.useRef(false);
 
-  const fallback = intent === "link" ? "/configuracoes/conta" : "/";
+  const fallback = intent === "link" ? "/configuracoes/conta" : DASHBOARD_HOME;
   const storedTarget = React.useMemo(() => preferences.get(AUTH_REDIRECT_KEY), []);
   const target = safeRedirect(searchParams.get("redirectTo") ?? storedTarget, fallback);
 

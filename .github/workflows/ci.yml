@@ -4,9 +4,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Chamado pelo deploy.yml com all: true para testar os dois apps antes de publicar.
+  workflow_call:
+    inputs:
+      all:
+        description: Roda backend e frontend mesmo sem mudanças nos caminhos
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # github.workflow separa a execução chamada pelo Deploy da execução do push.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -19,6 +27,7 @@ jobs:
     outputs:
       core: ${{ steps.filter.outputs.core }}
       app: ${{ steps.filter.outputs.app }}
+      infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -31,11 +40,14 @@ jobs:
               - '.github/workflows/ci.yml'
             app:
               - 'apps/app/**'
+            infra:
+              - 'infra/**'
+              - '.github/workflows/**'
 
   core:
     name: Backend (Symfony + Swoole)
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: inputs.all || needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -110,7 +122,7 @@ jobs:
   app:
     name: Frontend (Next.js)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: inputs.all || needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -130,3 +142,60 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  infra:
+    name: Infra (Terraform, cloud-init, systemd)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true' && !inputs.all
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform -chdir=infra/terraform fmt -check -recursive
+
+      - name: terraform init + validate (sem backend, sem credenciais)
+        run: |
+          terraform -chdir=infra/terraform init -backend=false -input=false
+          terraform -chdir=infra/terraform validate
+
+      - name: Renderizar o user data com valores de teste
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f /tmp/operator
+          echo 'local.user_data' | terraform -chdir=infra/terraform console \
+            -var operator_ssh_public_key_path=/tmp/operator.pub \
+            -var "deploy_ssh_public_key=$(cat /tmp/operator.pub)" \
+            -var acme_email=ops@example.com | sed '1d;$d' > /tmp/user-data.yaml
+          test "$(wc -c < /tmp/user-data.yaml)" -lt 65536
+
+      - name: cloud-init schema
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq cloud-init
+          cloud-init schema --config-file /tmp/user-data.yaml --annotate
+
+      - name: Units systemd, sudoers e shellcheck
+        run: |
+          python3 - <<'PY'
+          import base64, os, yaml
+          for entry in yaml.safe_load(open('/tmp/user-data.yaml'))['write_files']:
+              data = base64.b64decode(entry['content']) if entry.get('encoding') == 'b64' else entry['content'].encode()
+              path = '/tmp/rootfs' + entry['path']
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path, 'wb').write(data)
+          PY
+          sudo useradd --system vitrineia
+          sudo mkdir -p /etc/vitrineia /usr/local/sbin
+          sudo cp /tmp/rootfs/etc/vitrineia/runtime.env /etc/vitrineia/ && sudo touch /etc/vitrineia/core.env
+          sudo cp /tmp/rootfs/usr/local/sbin/* /usr/local/sbin/ && sudo chmod +x /usr/local/sbin/vitrineia-*
+          sudo cp /tmp/rootfs/etc/systemd/system/vitrineia-* /etc/systemd/system/
+          test -x /usr/bin/node || sudo ln -s "$(command -v node)" /usr/bin/node
+          test -x /usr/bin/php || sudo ln -s "$(command -v php)" /usr/bin/php
+          for unit in vitrineia-core.service vitrineia-app.service vitrineia-messenger.service vitrineia-db-backup.service vitrineia-db-backup.timer; do
+            sudo systemd-analyze verify "/etc/systemd/system/$unit"
+          done
+          sudo visudo -cf /tmp/rootfs/etc/sudoers.d/vitrineia-deploy
+          shellcheck -x -S warning infra/host/bin/* infra/scripts/*.sh

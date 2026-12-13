@@ -1,0 +1,89 @@
+name: vitrineia
+
+x-core: &core
+  build:
+    context: ./apps/core
+    dockerfile: docker/Dockerfile
+    target: dev
+  image: vitrineia-core:dev
+  volumes:
+    - ./apps/core:/var/www/core
+  environment:
+    APP_ENV: dev
+    DATABASE_URL: postgresql://vitrineia:vitrineia@postgres:5432/vitrineia?serverVersion=17&charset=utf8
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  # API Symfony rodando no Swoole (Symfony Runtime)
+  core:
+    <<: *core
+    environment:
+      APP_ENV: dev
+      APP_RUNTIME: Runtime\Swoole\Runtime
+      # Em dev cada worker atende 1 requisição e reinicia: alterações no código valem na hora.
+      APP_RUNTIME_OPTIONS: '{"host":"0.0.0.0","port":8000,"settings":{"worker_num":2,"max_request":1}}'
+      FRONTEND_URL: http://localhost:${APP_PORT:-3000}
+      API_URL: http://localhost:${CORE_PORT:-8000}
+      DATABASE_URL: postgresql://vitrineia:vitrineia@postgres:5432/vitrineia?serverVersion=17&charset=utf8
+    ports:
+      - "${CORE_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/health') ? 0 : 1);"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Consumidor da fila (e-mails e eventos assíncronos)
+  messenger:
+    <<: *core
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M", "-vv"]
+    restart: unless-stopped
+    profiles: ["workers"]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: vitrineia
+      POSTGRES_PASSWORD: vitrineia
+      POSTGRES_DB: vitrineia
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - vitrineia-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vitrineia -d vitrineia"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Caixa de e-mail local: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
+  # Painel Next.js
+  app:
+    build:
+      context: ./apps/app
+      dockerfile: Dockerfile
+      target: dev
+    image: vitrineia-app:dev
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:${CORE_PORT:-8000}
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - ./apps/app:/var/www/app
+      - vitrineia-app-node-modules:/var/www/app/node_modules
+    depends_on:
+      - core
+
+volumes:
+  vitrineia-db-volume:
+    name: vitrineia-db-volume
+  vitrineia-app-node-modules:

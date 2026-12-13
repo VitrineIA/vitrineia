@@ -121,7 +121,7 @@ console:
 	$(CORE) bin/console $(ARGS)
 
 messenger:
-	$(DC) up -d messenger
+	$(DC) --profile workers up -d messenger
 
 # Quality
 stan:

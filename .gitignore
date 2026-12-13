@@ -6,7 +6,7 @@
 *.swp
 
 # Ambiente
-.env
+/.env
 .env.local
 .env.*.local
 !.env.example

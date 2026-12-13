@@ -46,7 +46,11 @@ paths:
     post:
       tags: [Auth]
       summary: Cadastro com e-mail e senha
-      description: Cria o usuário e envia e-mail de verificação. Não autentica.
+      description: |
+        Cria o usuário e envia e-mail de verificação. Não autentica.
+        Com `invitationToken` de um convite pendente para o **mesmo e-mail**, o e-mail já nasce verificado
+        (o link do convite comprovou a posse) e nenhum e-mail de verificação é enviado. A entrada na loja
+        continua sendo `POST /api/invitations/{token}/accept` depois do login.
       security: []
       requestBody:
         required: true
@@ -114,6 +118,9 @@ paths:
     post:
       tags: [Auth]
       summary: Login com e-mail e senha
+      description: |
+        Login é permitido com e-mail ainda não verificado (`user.emailVerified=false` em `/api/me`).
+        O que exige e-mail verificado é criar loja (`email_not_verified`). Erros de credencial são genéricos.
       security: []
       requestBody:
         required: true
@@ -212,8 +219,12 @@ paths:
       description: |
         `intent=login` (padrão) não exige autenticação; `intent=link` exige Bearer e vincula o Google à conta atual.
         O front redireciona o navegador para `url`. O Google volta para `/api/auth/google/callback`, que redireciona para
-        `${FRONTEND_URL}/auth/callback?status=success|error&reason=<code>&intent=<intent>`.
+        `${FRONTEND_URL}/auth/callback?status=success|error&reason=<code>&intent=<intent>&redirectTo=<path>`.
+        `redirectTo` só volta quando foi enviado e é um caminho relativo (começa com `/`, nunca `//`).
         Em caso de sucesso no login, o cookie de refresh já vem definido: o front chama `POST /api/auth/refresh`.
+        Com `intent=link` nenhuma sessão nova é emitida (o usuário já estava logado).
+        Se o Google comprovar um e-mail que já tinha conta **não verificada** com senha, a senha é descartada e as
+        sessões existentes são revogadas (proteção contra pré-cadastro com e-mail alheio).
       security: []
       requestBody:
         content:
@@ -248,7 +259,7 @@ paths:
         '302':
           description: |
             Redireciona para o front. `reason` possíveis: `google_denied`, `invalid_state`, `email_not_verified`,
-            `google_account_in_use`, `invitation_email_mismatch`, `provider_error`.
+            `google_account_in_use`, `invitation_email_mismatch`, `provider_error`, `not_found`.
 
   /api/me:
     get:
@@ -399,7 +410,7 @@ paths:
     parameters: [ { $ref: '#/components/parameters/StoreId' } ]
     get:
       tags: [Invitations]
-      summary: Convites pendentes (permissão member.view)
+      summary: Convites pendentes e ainda válidos (permissão member.view)
       responses:
         '200':
           description: OK

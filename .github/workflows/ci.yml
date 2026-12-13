@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            core:
+              - 'apps/core/**'
+              - 'docs/api/**'
+              - '.github/workflows/ci.yml'
+            app:
+              - 'apps/app/**'
+
+  core:
+    name: Backend (Symfony + Swoole)
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/core
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vitrineia
+          POSTGRES_PASSWORD: vitrineia
+          POSTGRES_DB: vitrineia
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vitrineia"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vitrineia:vitrineia@127.0.0.1:5432/vitrineia?serverVersion=17&charset=utf8
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: swoole, pdo_pgsql, intl, zip, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Composer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/core/composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Code style
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+      - name: Warm up container (PHPStan Symfony extension)
+        run: bin/console cache:warmup --env=dev
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+      - name: Deptrac (bounded context boundaries)
+        run: vendor/bin/deptrac analyse --no-progress
+
+      - name: Prepare test database
+        run: |
+          bin/console doctrine:database:create --env=test --if-not-exists
+          bin/console doctrine:migrations:migrate --env=test --no-interaction
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit
+
+      - name: Swoole smoke test
+        run: |
+          bin/console doctrine:migrations:migrate --no-interaction
+          APP_ENV=prod APP_DEBUG=0 bin/console cache:warmup
+          APP_ENV=prod APP_DEBUG=0 APP_RUNTIME='Runtime\Swoole\Runtime' php public/index.php > /tmp/swoole.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/health | grep '"runtime":"swoole"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/me)" = "401"
+        env:
+          APP_SECRET: ci-only-secret
+          JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123
+
+      - name: Swoole log
+        if: failure()
+        run: cat /tmp/swoole.log || true
+
+  app:
+    name: Frontend (Next.js)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/app/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build

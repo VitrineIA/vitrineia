@@ -1,0 +1,66 @@
+# Fronteiras dos bounded contexts (ADR 0003). Quebra a CI se um módulo importar o interior de outro.
+deptrac:
+  paths:
+    - ./modules
+    - ./src
+  exclude_files:
+    - '#.*Test\.php$#'
+
+  layers:
+    # Shared Kernel
+    - name: SharedDomain
+      collectors: [{ type: classLike, value: '^Modules\\Shared\\Domain\\.*' }]
+    - name: SharedApplication
+      collectors: [{ type: classLike, value: '^Modules\\Shared\\Application\\.*' }]
+    - name: SharedInfrastructure
+      collectors: [{ type: classLike, value: '^Modules\\Shared\\Infrastructure\\.*' }]
+    - name: SharedPresentation
+      collectors: [{ type: classLike, value: '^Modules\\Shared\\Presentation\\.*' }]
+
+    # IAM
+    - name: IAMDomain
+      collectors: [{ type: classLike, value: '^Modules\\IAM\\Domain\\.*' }]
+    - name: IAMApplication
+      collectors: [{ type: classLike, value: '^Modules\\IAM\\Application\\.*' }]
+    - name: IAMInfrastructure
+      collectors:
+        - type: bool
+          must: [{ type: classLike, value: '^Modules\\IAM\\Infrastructure\\.*' }]
+          must_not: [{ type: classLike, value: '^Modules\\IAM\\Infrastructure\\Integration\\(UserApi|Dto\\.*)$' }]
+    - name: IAMIntegration
+      collectors: [{ type: classLike, value: '^Modules\\IAM\\Infrastructure\\Integration\\(UserApi|Dto\\.*)$' }]
+    - name: IAMPresentation
+      collectors: [{ type: classLike, value: '^Modules\\IAM\\Presentation\\.*' }]
+
+    # Store
+    - name: StoreDomain
+      collectors: [{ type: classLike, value: '^Modules\\Store\\Domain\\.*' }]
+    - name: StoreApplication
+      collectors: [{ type: classLike, value: '^Modules\\Store\\Application\\.*' }]
+    - name: StoreInfrastructure
+      collectors:
+        - type: bool
+          must: [{ type: classLike, value: '^Modules\\Store\\Infrastructure\\.*' }]
+          must_not: [{ type: classLike, value: '^Modules\\Store\\Infrastructure\\(Integration\\(StoreApi|Dto\\.*)|IntegrationEvent\\.*)$' }]
+    - name: StoreIntegration
+      collectors: [{ type: classLike, value: '^Modules\\Store\\Infrastructure\\(Integration\\(StoreApi|Dto\\.*)|IntegrationEvent\\.*)$' }]
+    - name: StorePresentation
+      collectors: [{ type: classLike, value: '^Modules\\Store\\Presentation\\.*' }]
+
+  ruleset:
+    SharedDomain: ~
+    SharedApplication: [SharedDomain]
+    SharedInfrastructure: [SharedDomain, SharedApplication]
+    SharedPresentation: [SharedDomain, SharedApplication]
+
+    IAMDomain: [SharedDomain]
+    IAMApplication: [IAMDomain, SharedDomain, SharedApplication]
+    IAMInfrastructure: [IAMDomain, IAMApplication, IAMIntegration, SharedDomain, SharedApplication, SharedInfrastructure, SharedPresentation, StoreIntegration]
+    IAMIntegration: [IAMDomain, SharedDomain]
+    IAMPresentation: [IAMApplication, IAMDomain, IAMInfrastructure, SharedDomain, SharedApplication, SharedPresentation]
+
+    StoreDomain: [SharedDomain]
+    StoreApplication: [StoreDomain, SharedDomain, SharedApplication]
+    StoreInfrastructure: [StoreDomain, StoreApplication, StoreIntegration, SharedDomain, SharedApplication, SharedInfrastructure, IAMIntegration]
+    StoreIntegration: [StoreDomain, SharedDomain]
+    StorePresentation: [StoreApplication, StoreDomain, SharedDomain, SharedApplication, SharedPresentation]

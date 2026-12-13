@@ -13,25 +13,25 @@ use Modules\Shared\Infrastructure\Persistence\Dates;
 
 final readonly class DbalOneTimeTokens implements OneTimeTokens
 {
-    public function __construct(private Connection $db, private Clock $clock)
+    public function __construct(private Connection $connection, private Clock $clock)
     {
     }
 
-    public function issue(UserId $userId, string $purpose, \DateInterval $ttl): string
+    public function issue(UserId $userId, string $purpose, \DateInterval $timeToLive): string
     {
         $now = $this->clock->now();
-        $this->db->executeStatement(
+        $this->connection->executeStatement(
             'UPDATE iam_one_time_tokens SET used_at = :now WHERE user_uuid = :user AND purpose = :purpose AND used_at IS NULL',
-            ['now' => Dates::toDb($now), 'user' => $userId->value, 'purpose' => $purpose],
+            ['now' => Dates::toDatabase($now), 'user' => $userId->value, 'purpose' => $purpose],
         );
 
         $token = SecretToken::generate();
-        $this->db->insert('iam_one_time_tokens', [
+        $this->connection->insert('iam_one_time_tokens', [
             'user_uuid' => $userId->value,
             'purpose' => $purpose,
             'token_hash' => SecretToken::hash($token),
-            'expires_at' => Dates::toDb($now->add($ttl)),
-            'created_at' => Dates::toDb($now),
+            'expires_at' => Dates::toDatabase($now->add($timeToLive)),
+            'created_at' => Dates::toDatabase($now),
         ]);
 
         return $token;
@@ -42,11 +42,11 @@ final readonly class DbalOneTimeTokens implements OneTimeTokens
         if ('' === $plainToken) {
             return null;
         }
-        $user = $this->db->fetchOne(
+        $user = $this->connection->fetchOne(
             'UPDATE iam_one_time_tokens SET used_at = :now
              WHERE token_hash = :hash AND purpose = :purpose AND used_at IS NULL AND expires_at > :now
              RETURNING user_uuid',
-            ['now' => Dates::toDb($this->clock->now()), 'hash' => SecretToken::hash($plainToken), 'purpose' => $purpose],
+            ['now' => Dates::toDatabase($this->clock->now()), 'hash' => SecretToken::hash($plainToken), 'purpose' => $purpose],
         );
 
         return \is_string($user) ? UserId::fromString($user) : null;

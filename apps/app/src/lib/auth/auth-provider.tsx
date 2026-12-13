@@ -29,7 +29,7 @@ export interface AuthContextValue {
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
 function pickActiveStore(stores: StoreMembership[], preferred: string | null): string | null {
-  if (preferred && stores.some((s) => s.storeId === preferred)) return preferred;
+  if (preferred && stores.some((store) => store.storeId === preferred)) return preferred;
   return stores[0]?.storeId ?? null;
 }
 
@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const stores = React.useMemo(() => me?.stores ?? [], [me]);
   const activeStore = React.useMemo(
-    () => stores.find((s) => s.storeId === activeStoreId) ?? null,
+    () => stores.find((store) => store.storeId === activeStoreId) ?? null,
     [stores, activeStoreId],
   );
   const can = React.useCallback(
@@ -149,9 +149,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useAuth(): AuthContextValue {
-  const ctx = React.useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth precisa estar dentro de <AuthProvider>.");
-  return ctx;
+  const context = React.useContext(AuthContext);
+  if (!context) throw new Error("useAuth precisa estar dentro de <AuthProvider>.");
+  return context;
 }
 
 /** Atalho para checagens de permissão na loja ativa. */
@@ -176,7 +176,7 @@ export function MockAuthProvider({
     stores,
     activeStore,
     setActiveStore: () => {},
-    can: (p) => activeStore?.permissions.includes(p) ?? false,
+    can: (permission) => activeStore?.permissions.includes(permission) ?? false,
     login: async () => {
       throw new Error("login não mockado");
     },

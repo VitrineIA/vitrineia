@@ -52,7 +52,7 @@ faz `clear()` entre requisições e recria o `EntityManager` se ele ficou fechad
    `EntityManagerInterface` (serviço que o registry reinicia), nunca guarde o resultado de `getRepository()` em cache estático.
 6. **Rollback limpa a memória.** O `DoctrineTransactionManager` faz `clear()` no rollback; não reaproveite objetos carregados
    antes da falha.
-7. **SQL de escrita em tabela do ORM: evite.** Se for inevitável (seed, teste, correção de dado), chame `$em->clear()` logo
+7. **SQL de escrita em tabela do ORM: evite.** Se for inevitável (seed, teste, correção de dado), chame `$entityManager->clear()` logo
    depois no mesmo processo, senão o identity map devolve a versão antiga (exemplo em `src/Command/SeedCommand.php`).
 8. **Datas:** tipo `utc_datetime` (UTC, com microssegundos). Nunca `datetimetz_immutable`, que perde os microssegundos.
 9. **Parâmetros:** em `IN` passe as strings (`$id->value`); em parâmetro único passe o value object com o tipo explícito

@@ -25,7 +25,7 @@ final readonly class ListInvitationsHandler implements QueryHandler
         $now = $this->clock->now();
 
         return array_map(
-            static fn (Invitation $i) => InvitationView::from($i, $now),
+            static fn (Invitation $invitation) => InvitationView::from($invitation, $now),
             $this->invitations->listPending(StoreId::fromString($query->storeId), $now),
         );
     }

@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
-export function cn(...inputs: ClassValue[]): string {
+export function classNames(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
@@ -49,6 +49,6 @@ export function withQuery(path: string, params: Record<string, string | null | u
   for (const [key, value] of Object.entries(params)) {
     if (value) search.set(key, value);
   }
-  const qs = search.toString();
-  return qs ? `${path}?${qs}` : path;
+  const queryString = search.toString();
+  return queryString ? `${path}?${queryString}` : path;
 }

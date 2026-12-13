@@ -18,7 +18,7 @@ use Modules\Shared\Infrastructure\Persistence\Doctrine\Type\UtcDateTimeType;
 
 final readonly class DoctrineInvitationRepository implements InvitationRepository
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
@@ -29,13 +29,13 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
 
     public function save(Invitation $invitation): void
     {
-        $this->em->persist($invitation);
-        $this->em->flush();
+        $this->entityManager->persist($invitation);
+        $this->entityManager->flush();
     }
 
     public function findById(InvitationId $id): ?Invitation
     {
-        return $this->em->find(Invitation::class, $id);
+        return $this->entityManager->find(Invitation::class, $id);
     }
 
     public function findByTokenHash(string $tokenHash): ?Invitation
@@ -68,6 +68,6 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
     /** @return EntityRepository<Invitation> */
     private function repository(): EntityRepository
     {
-        return $this->em->getRepository(Invitation::class);
+        return $this->entityManager->getRepository(Invitation::class);
     }
 }

@@ -30,7 +30,7 @@ final class OrmLongRunningTest extends ApiTestCase
         $token = $this->login('ana@loja.com');
         self::assertSame('Ana Antes', $this->api('GET', '/api/me', null, $token)['user']['name'] ?? null);
 
-        $this->db()->executeStatement("UPDATE iam_users SET name = 'Ana Depois' WHERE email = 'ana@loja.com'");
+        $this->connection()->executeStatement("UPDATE iam_users SET name = 'Ana Depois' WHERE email = 'ana@loja.com'");
 
         self::assertSame('Ana Depois', $this->api('GET', '/api/me', null, $token)['user']['name'] ?? null);
     }
@@ -42,7 +42,7 @@ final class OrmLongRunningTest extends ApiTestCase
         $token = $this->login('ana@loja.com');
         $this->createStore($token, 'Loja Repetida');
 
-        $em = $this->entityManager();
+        $entityManager = $this->entityManager();
         $repository = static::getContainer()->get(StoreRepository::class);
         \assert($repository instanceof StoreRepository);
         $duplicate = Store::create(StoreId::generate(), 'Outra', 'loja-repetida', StoreId::generate()->value, new \DateTimeImmutable());
@@ -51,7 +51,7 @@ final class OrmLongRunningTest extends ApiTestCase
             self::fail('Era esperado erro de slug duplicado.');
         } catch (UniqueConstraintViolationException) {
         }
-        self::assertFalse($em->isOpen(), 'O Doctrine fecha o EntityManager depois de um flush com erro.');
+        self::assertFalse($entityManager->isOpen(), 'O Doctrine fecha o EntityManager depois de um flush com erro.');
 
         $this->createStore($token, 'Loja Nova');
         self::assertTrue($this->entityManager()->isOpen());
@@ -62,7 +62,7 @@ final class OrmLongRunningTest extends ApiTestCase
     {
         $this->register('ana@loja.com');
         $token = $this->login('ana@loja.com');
-        $before = $this->db()->fetchOne("SELECT password_hash FROM iam_users WHERE email = 'ana@loja.com'");
+        $before = $this->connection()->fetchOne("SELECT password_hash FROM iam_users WHERE email = 'ana@loja.com'");
 
         $users = static::getContainer()->get(UserRepository::class);
         \assert($users instanceof UserRepository);
@@ -73,7 +73,7 @@ final class OrmLongRunningTest extends ApiTestCase
         // A próxima requisição faz flush (cria a loja). O usuário alterado acima não pode ir junto.
         $this->createStore($token);
 
-        self::assertSame($before, $this->db()->fetchOne("SELECT password_hash FROM iam_users WHERE email = 'ana@loja.com'"));
+        self::assertSame($before, $this->connection()->fetchOne("SELECT password_hash FROM iam_users WHERE email = 'ana@loja.com'"));
     }
 
     /** Rollback desfaz o banco e limpa a memória: a entidade não fica "salva" no identity map. */
@@ -95,7 +95,7 @@ final class OrmLongRunningTest extends ApiTestCase
 
         self::assertFalse($this->entityManager()->contains($store));
         self::assertNull($repository->findById($store->id));
-        self::assertFalse($this->db()->fetchOne("SELECT 1 FROM store_stores WHERE slug = 'desfeita'"));
+        self::assertFalse($this->connection()->fetchOne("SELECT 1 FROM store_stores WHERE slug = 'desfeita'"));
     }
 
     /**
@@ -114,22 +114,22 @@ final class OrmLongRunningTest extends ApiTestCase
         \assert($teams instanceof TeamRepository);
         $team = $teams->findByStore(StoreId::fromString($store));
         self::assertNotNull($team);
-        $ids = array_map(static fn (Member $m) => $m->userId->value, $team->members());
-        $expected = $this->db()->fetchFirstColumn(
+        $ids = array_map(static fn (Member $member) => $member->userId->value, $team->members());
+        $expected = $this->connection()->fetchFirstColumn(
             "SELECT uuid FROM iam_users WHERE email IN ('dona@loja.com', 'b@loja.com', 'c@loja.com') ORDER BY id",
         );
         self::assertSame($expected, $ids);
 
-        $this->db()->executeStatement("UPDATE iam_memberships SET role = 'owner' WHERE user_uuid = (SELECT uuid FROM iam_users WHERE email = 'c@loja.com')");
+        $this->connection()->executeStatement("UPDATE iam_memberships SET role = 'owner' WHERE user_uuid = (SELECT uuid FROM iam_users WHERE email = 'c@loja.com')");
         $roles = array_column($this->api('GET', "/api/stores/{$store}/members", null, $owner)['data'] ?? [], 'role', 'email');
         self::assertSame('owner', $roles['c@loja.com'] ?? null);
     }
 
     private function entityManager(): EntityManagerInterface
     {
-        $em = static::getContainer()->get('doctrine.orm.entity_manager');
-        \assert($em instanceof EntityManagerInterface);
+        $entityManager = static::getContainer()->get('doctrine.orm.entity_manager');
+        \assert($entityManager instanceof EntityManagerInterface);
 
-        return $em;
+        return $entityManager;
     }
 }

@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import * as React from "react";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
 export function EmptyState({
   icon: Icon,
@@ -17,7 +17,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={cn(
+      className={classNames(
         "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface/60 px-6 py-14 text-center",
         className,
       )}

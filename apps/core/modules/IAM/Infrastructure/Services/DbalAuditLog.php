@@ -18,7 +18,7 @@ use Ramsey\Uuid\Uuid;
 final readonly class DbalAuditLog implements AuditLog
 {
     public function __construct(
-        private Connection $db,
+        private Connection $connection,
         private Clock $clock,
         private RequestContext $request,
     ) {
@@ -26,7 +26,7 @@ final readonly class DbalAuditLog implements AuditLog
 
     public function record(string $action, ?StoreId $storeId, ?UserId $actorId, ?string $targetId, array $metadata = []): void
     {
-        $this->db->insert('iam_audit_events', [
+        $this->connection->insert('iam_audit_events', [
             'uuid' => Uuid::uuid7()->toString(),
             'store_uuid' => $storeId?->value,
             'actor_uuid' => $actorId?->value,
@@ -35,14 +35,14 @@ final readonly class DbalAuditLog implements AuditLog
             'metadata' => json_encode((object) $metadata, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
             'ip' => $this->request->ip(),
             'user_agent' => $this->request->userAgent(),
-            'occurred_at' => Dates::toDb($this->clock->now()),
+            'occurred_at' => Dates::toDatabase($this->clock->now()),
         ]);
     }
 
     public function listForStore(StoreId $storeId, int $page, int $perPage): PaginatedResult
     {
-        $total = (int) $this->db->fetchOne('SELECT COUNT(*) FROM iam_audit_events WHERE store_uuid = :s', ['s' => $storeId->value]);
-        $rows = $this->db->fetchAllAssociative(
+        $total = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM iam_audit_events WHERE store_uuid = :s', ['s' => $storeId->value]);
+        $rows = $this->connection->fetchAllAssociative(
             'SELECT * FROM iam_audit_events WHERE store_uuid = :s ORDER BY occurred_at DESC, id DESC LIMIT :limit OFFSET :offset',
             ['s' => $storeId->value, 'limit' => $perPage, 'offset' => ($page - 1) * $perPage],
             ['limit' => \Doctrine\DBAL\ParameterType::INTEGER, 'offset' => \Doctrine\DBAL\ParameterType::INTEGER],
@@ -60,7 +60,7 @@ final readonly class DbalAuditLog implements AuditLog
                 $metadata,
                 null !== $row['ip'] ? (string) $row['ip'] : null,
                 null !== $row['user_agent'] ? (string) $row['user_agent'] : null,
-                Dates::fromDb((string) $row['occurred_at']),
+                Dates::fromDatabase((string) $row['occurred_at']),
             );
         }, $rows);
 

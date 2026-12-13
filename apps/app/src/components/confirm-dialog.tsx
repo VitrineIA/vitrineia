@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export interface ConfirmDialogProps {
+export interface ConfirmDialogProperties {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -32,7 +32,7 @@ export function ConfirmDialog({
   variant = "danger",
   onConfirm,
   children,
-}: ConfirmDialogProps) {
+}: ConfirmDialogProperties) {
   const [pending, setPending] = React.useState(false);
 
   async function handleConfirm() {

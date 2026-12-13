@@ -17,4 +17,5 @@ Referência viva: `modules/IAM/Application/Command/RegisterUser*.php` e `modules
    - `tests/Unit/<BC>/Application/...` com repositórios em memória (`tests/Support/InMemory…`).
    - `tests/Functional/<BC>/...` com `ApiTestCase` cobrindo sucesso, validação, permissão e tenant cruzado.
 7. **Contrato**: atualizar `docs/api/openapi.yaml`.
-8. `make test && make lint`.
+8. Nomes por extenso (`$entityManager`, `$exception`, `$member`), regra "Nomes" do `CLAUDE.md` da raiz: o `make stan` reprova abreviações.
+9. `make test && make lint`.

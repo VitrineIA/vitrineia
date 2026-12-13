@@ -73,7 +73,7 @@ function ProfileCard() {
 function PasswordCard() {
   const { user, reloadMe } = useAuth();
   const hasPassword = user?.hasPassword ?? false;
-  const formRef = React.useRef<HTMLFormElement>(null);
+  const formReference = React.useRef<HTMLFormElement>(null);
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
@@ -88,7 +88,7 @@ function PasswordCard() {
           newPassword: newPasswordSchema,
           newPasswordConfirmation: z.string(),
         })
-        .refine((v) => v.newPassword === v.newPasswordConfirmation, {
+        .refine((values) => values.newPassword === values.newPasswordConfirmation, {
           path: ["newPasswordConfirmation"],
           message: "As senhas não conferem.",
         }),
@@ -111,7 +111,7 @@ function PasswordCard() {
         currentPassword: hasPassword ? data.currentPassword : undefined,
         newPassword: data.newPassword,
       });
-      formRef.current?.reset();
+      formReference.current?.reset();
       toast.success(
         hasPassword
           ? "Senha alterada. As outras sessões foram encerradas."
@@ -144,7 +144,12 @@ function PasswordCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form ref={formRef} onSubmit={onSubmit} className="flex max-w-md flex-col gap-4" noValidate>
+        <form
+          ref={formReference}
+          onSubmit={onSubmit}
+          className="flex max-w-md flex-col gap-4"
+          noValidate
+        >
           {formError ? <Alert variant="danger" title={formError} /> : null}
           {hasPassword ? (
             <FormField

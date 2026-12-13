@@ -35,8 +35,8 @@ final class CreateStoreHandler extends EventDispatchingHandler implements Comman
 
         return $this->transaction->run(function () use ($command) {
             $slug = $base = Store::slugify($command->name);
-            for ($i = 2; $this->stores->slugExists($slug); ++$i) {
-                $slug = $base.'-'.$i;
+            for ($suffix = 2; $this->stores->slugExists($slug); ++$suffix) {
+                $slug = $base.'-'.$suffix;
             }
 
             $store = Store::create($this->stores->nextIdentity(), $command->name, $slug, $command->createdBy, $this->clock->now());

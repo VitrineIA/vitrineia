@@ -107,12 +107,12 @@ export function InviteMemberDialog({
             type="email"
             autoComplete="off"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(event) => setEmail(event.target.value)}
             error={errors.email}
           />
           <div className="flex flex-col gap-2">
             <Label htmlFor="invite-role">Papel</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as Role)}>
+            <Select value={role} onValueChange={(selectedRole) => setRole(selectedRole as Role)}>
               <SelectTrigger id="invite-role">
                 <SelectValue />
               </SelectTrigger>

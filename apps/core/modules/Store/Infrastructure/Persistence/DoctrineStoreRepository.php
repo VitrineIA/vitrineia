@@ -11,7 +11,7 @@ use Modules\Store\Domain\Store;
 
 final readonly class DoctrineStoreRepository implements StoreRepository
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
@@ -22,13 +22,13 @@ final readonly class DoctrineStoreRepository implements StoreRepository
 
     public function save(Store $store): void
     {
-        $this->em->persist($store);
-        $this->em->flush();
+        $this->entityManager->persist($store);
+        $this->entityManager->flush();
     }
 
     public function findById(StoreId $id): ?Store
     {
-        return $this->em->find(Store::class, $id);
+        return $this->entityManager->find(Store::class, $id);
     }
 
     public function findMany(array $ids): array
@@ -38,11 +38,11 @@ final readonly class DoctrineStoreRepository implements StoreRepository
         }
 
         // Consultas com IN recebem as strings do UUID (o tipo store_id aceita os dois formatos).
-        return $this->em->getRepository(Store::class)->findBy(['id' => array_map(static fn (StoreId $id) => $id->value, $ids)]);
+        return $this->entityManager->getRepository(Store::class)->findBy(['id' => array_map(static fn (StoreId $id) => $id->value, $ids)]);
     }
 
     public function slugExists(string $slug): bool
     {
-        return $this->em->getRepository(Store::class)->count(['slug' => $slug]) > 0;
+        return $this->entityManager->getRepository(Store::class)->count(['slug' => $slug]) > 0;
     }
 }

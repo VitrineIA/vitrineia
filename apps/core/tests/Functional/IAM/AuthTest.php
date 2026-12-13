@@ -68,9 +68,9 @@ final class AuthTest extends ApiTestCase
         self::assertSame('Bearer', $json['tokenType']);
         self::assertSame(900, $json['expiresIn']);
         $cookie = null;
-        foreach ($this->response()->headers->getCookies() as $c) {
-            if ('vitrineia_refresh' === $c->getName()) {
-                $cookie = $c;
+        foreach ($this->response()->headers->getCookies() as $responseCookie) {
+            if ('vitrineia_refresh' === $responseCookie->getName()) {
+                $cookie = $responseCookie;
             }
         }
         self::assertNotNull($cookie);
@@ -184,7 +184,7 @@ final class AuthTest extends ApiTestCase
     public function test_login_is_rate_limited(): void
     {
         $this->register('ana@loja.com');
-        for ($i = 0; $i < 5; ++$i) {
+        for ($attempt = 0; $attempt < 5; ++$attempt) {
             $this->api('POST', '/api/auth/login', ['email' => 'ana@loja.com', 'password' => 'errada-123']);
         }
 

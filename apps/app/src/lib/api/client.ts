@@ -109,14 +109,14 @@ async function doRefresh(): Promise<string | null> {
   return tokenStore.get();
 }
 
-async function withCrossTabLock(fn: () => Promise<string | null>): Promise<string | null> {
+async function withCrossTabLock(refresh: () => Promise<string | null>): Promise<string | null> {
   // O refresh token é rotativo e reuso revoga a família inteira; entre abas, serializamos via Web Locks
   // para que uma aba nunca envie um cookie que outra acabou de rotacionar.
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
   if (locks?.request) {
-    return locks.request("vitrineia-auth-refresh", fn);
+    return locks.request("vitrineia-auth-refresh", refresh);
   }
-  return fn();
+  return refresh();
 }
 
 /**

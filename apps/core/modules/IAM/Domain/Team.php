@@ -132,7 +132,7 @@ final class Team extends AggregateRoot
 
     public function ownerCount(): int
     {
-        return \count(array_filter($this->members, static fn (Member $m) => Role::Owner === $m->role));
+        return \count(array_filter($this->members, static fn (Member $member) => Role::Owner === $member->role));
     }
 
     private function assertPermission(UserId $actor, Permission $permission): void

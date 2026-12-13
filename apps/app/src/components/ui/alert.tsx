@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 import * as React from "react";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
 const alertVariants = cva("relative flex w-full gap-3 rounded-lg border p-4 text-sm", {
   variants: {
@@ -29,21 +29,24 @@ const iconColors = {
   danger: "text-danger-text",
 } as const;
 
-export interface AlertProps
+export interface AlertProperties
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof alertVariants> {
   title?: string;
 }
 
-export function Alert({ className, variant, title, children, ...props }: AlertProps) {
-  const v = variant ?? "info";
-  const Icon = icons[v];
+export function Alert({ className, variant, title, children, ...props }: AlertProperties) {
+  const resolvedVariant = variant ?? "info";
+  const Icon = icons[resolvedVariant];
   return (
     <div
-      role={v === "danger" || v === "warning" ? "alert" : "status"}
-      className={cn(alertVariants({ variant: v }), className)}
+      role={resolvedVariant === "danger" || resolvedVariant === "warning" ? "alert" : "status"}
+      className={classNames(alertVariants({ variant: resolvedVariant }), className)}
       {...props}
     >
-      <Icon className={cn("mt-0.5 size-4 shrink-0", iconColors[v])} aria-hidden />
+      <Icon
+        className={classNames("mt-0.5 size-4 shrink-0", iconColors[resolvedVariant])}
+        aria-hidden
+      />
       <div className="flex flex-col gap-1">
         {title ? <p className="font-semibold">{title}</p> : null}
         {children ? <div className="text-muted [&_a]:text-primary">{children}</div> : null}

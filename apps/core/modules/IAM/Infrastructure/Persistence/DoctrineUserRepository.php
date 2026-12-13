@@ -17,7 +17,7 @@ use Modules\Shared\Domain\Email;
  */
 final readonly class DoctrineUserRepository implements UserRepository
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
@@ -29,41 +29,41 @@ final readonly class DoctrineUserRepository implements UserRepository
     public function save(User $user): void
     {
         // O usuário primeiro: as identidades têm FK para iam_users e o ORM não ordena entidades sem associação.
-        $this->em->persist($user);
-        $this->em->flush();
+        $this->entityManager->persist($user);
+        $this->entityManager->flush();
 
         // Remoções antes das inclusões: desvincular e vincular de novo o mesmo provedor gera a mesma chave.
-        $stored = $this->em->getRepository(ExternalIdentity::class)->findBy(['userId' => $user->id]);
+        $stored = $this->entityManager->getRepository(ExternalIdentity::class)->findBy(['userId' => $user->id]);
         $removed = false;
         foreach ($stored as $identity) {
             if (($user->externalIdentities[$identity->provider] ?? null) !== $identity) {
-                $this->em->remove($identity);
+                $this->entityManager->remove($identity);
                 $removed = true;
             }
         }
         if ($removed) {
-            $this->em->flush();
+            $this->entityManager->flush();
         }
 
         foreach ($user->externalIdentities as $identity) {
-            $this->em->persist($identity);
+            $this->entityManager->persist($identity);
         }
-        $this->em->flush();
+        $this->entityManager->flush();
     }
 
     public function findById(UserId $id): ?User
     {
-        return $this->withIdentities($this->em->find(User::class, $id));
+        return $this->withIdentities($this->entityManager->find(User::class, $id));
     }
 
     public function findByEmail(Email $email): ?User
     {
-        return $this->withIdentities($this->em->getRepository(User::class)->findOneBy(['email' => $email]));
+        return $this->withIdentities($this->entityManager->getRepository(User::class)->findOneBy(['email' => $email]));
     }
 
     public function findByExternalIdentity(string $provider, string $subject): ?User
     {
-        $identity = $this->em->getRepository(ExternalIdentity::class)->findOneBy(['provider' => $provider, 'subject' => $subject]);
+        $identity = $this->entityManager->getRepository(ExternalIdentity::class)->findOneBy(['provider' => $provider, 'subject' => $subject]);
 
         return null === $identity ? null : $this->findById($identity->userId);
     }
@@ -75,7 +75,7 @@ final readonly class DoctrineUserRepository implements UserRepository
         }
 
         $users = [];
-        foreach ($this->em->getRepository(User::class)->findBy(['id' => array_map(static fn (UserId $id) => $id->value, $ids)]) as $user) {
+        foreach ($this->entityManager->getRepository(User::class)->findBy(['id' => array_map(static fn (UserId $id) => $id->value, $ids)]) as $user) {
             $users[$user->id->value] = $user;
         }
         $this->loadIdentities($users);
@@ -111,7 +111,7 @@ final readonly class DoctrineUserRepository implements UserRepository
             return;
         }
 
-        $identities = $this->em->getRepository(ExternalIdentity::class)->findBy(['userId' => array_keys($pending)]);
+        $identities = $this->entityManager->getRepository(ExternalIdentity::class)->findBy(['userId' => array_keys($pending)]);
         foreach ($identities as $identity) {
             $pending[$identity->userId->value][$identity->provider] = $identity;
         }

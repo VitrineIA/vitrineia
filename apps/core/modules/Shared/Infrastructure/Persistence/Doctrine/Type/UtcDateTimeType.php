@@ -29,7 +29,7 @@ final class UtcDateTimeType extends Type
         return match (true) {
             null === $value => null,
             $value instanceof \DateTimeImmutable => $value->setTimezone(new \DateTimeZone('UTC')),
-            default => Dates::fromDb((string) $value),
+            default => Dates::fromDatabase((string) $value),
         };
     }
 
@@ -37,7 +37,7 @@ final class UtcDateTimeType extends Type
     {
         return match (true) {
             null === $value => null,
-            $value instanceof \DateTimeImmutable => Dates::toDb($value),
+            $value instanceof \DateTimeImmutable => Dates::toDatabase($value),
             default => throw InvalidType::new($value, self::class, ['null', \DateTimeImmutable::class]),
         };
     }

@@ -29,7 +29,7 @@ function GoogleIcon() {
   );
 }
 
-export interface GoogleButtonProps {
+export interface GoogleButtonProperties {
   intent?: GoogleIntent;
   invitationToken?: string;
   redirectTo?: string;
@@ -47,7 +47,7 @@ export function GoogleButton({
   redirectTo,
   label = "Entrar com Google",
   className,
-}: GoogleButtonProps) {
+}: GoogleButtonProperties) {
   const [pending, setPending] = React.useState(false);
 
   async function handleClick() {

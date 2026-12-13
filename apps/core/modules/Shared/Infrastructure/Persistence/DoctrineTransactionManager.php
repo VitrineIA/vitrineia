@@ -15,13 +15,13 @@ use Modules\Shared\Application\TransactionManager;
  */
 final readonly class DoctrineTransactionManager implements TransactionManager
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
     public function run(callable $callback): mixed
     {
-        $connection = $this->em->getConnection();
+        $connection = $this->entityManager->getConnection();
         if ($connection->isTransactionActive()) {
             return $callback();
         }
@@ -32,13 +32,13 @@ final readonly class DoctrineTransactionManager implements TransactionManager
             $connection->commit();
 
             return $result;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $exception) {
             if ($connection->isTransactionActive()) {
                 $connection->rollBack();
             }
-            $this->em->clear();
+            $this->entityManager->clear();
 
-            throw $e;
+            throw $exception;
         }
     }
 }

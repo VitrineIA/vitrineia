@@ -30,22 +30,22 @@ final class SeedCommand extends Command
 
     public function __construct(
         private readonly CommandBus $commands,
-        private readonly Connection $db,
-        private readonly EntityManagerInterface $em,
+        private readonly Connection $connection,
+        private readonly EntityManagerInterface $entityManager,
     ) {
         parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $io = new SymfonyStyle($input, $output);
+        $console = new SymfonyStyle($input, $output);
         if ('prod' === ($_SERVER['APP_ENV'] ?? 'dev')) {
-            $io->error('Seed não roda em produção.');
+            $console->error('Seed não roda em produção.');
 
             return Command::FAILURE;
         }
-        if (false !== $this->db->fetchOne("SELECT 1 FROM iam_users WHERE email = 'owner@vitrineia.test'")) {
-            $io->note('Seed já aplicado.');
+        if (false !== $this->connection->fetchOne("SELECT 1 FROM iam_users WHERE email = 'owner@vitrineia.test'")) {
+            $console->note('Seed já aplicado.');
 
             return Command::SUCCESS;
         }
@@ -63,11 +63,11 @@ final class SeedCommand extends Command
 
         $this->commands->dispatch(new InviteMember($store->id, $owner->id, 'manager@vitrineia.test', 'manager'));
         $token = 'seed-manager-invitation-token-0000';
-        $this->db->executeStatement('UPDATE iam_invitations SET token_hash = :h WHERE email = :e', ['h' => hash('sha256', $token), 'e' => 'manager@vitrineia.test']);
-        $this->em->clear();
+        $this->connection->executeStatement('UPDATE iam_invitations SET token_hash = :h WHERE email = :e', ['h' => hash('sha256', $token), 'e' => 'manager@vitrineia.test']);
+        $this->entityManager->clear();
         $this->commands->dispatch(new AcceptInvitation($token, $manager->id));
 
-        $io->success([
+        $console->success([
             'Seed aplicado.',
             'Owner:   owner@vitrineia.test / '.self::PASSWORD,
             'Manager: manager@vitrineia.test / '.self::PASSWORD,
@@ -83,7 +83,7 @@ final class SeedCommand extends Command
      */
     private function markVerified(string $userId): void
     {
-        $this->db->executeStatement('UPDATE iam_users SET email_verified_at = :now WHERE uuid = :id', ['now' => Dates::toDb(new \DateTimeImmutable()), 'id' => $userId]);
-        $this->em->clear();
+        $this->connection->executeStatement('UPDATE iam_users SET email_verified_at = :now WHERE uuid = :id', ['now' => Dates::toDatabase(new \DateTimeImmutable()), 'id' => $userId]);
+        $this->entityManager->clear();
     }
 }

@@ -27,7 +27,7 @@ final readonly class ListMembersHandler implements QueryHandler
             return [];
         }
         $members = $team->members();
-        $users = $this->users->findManyByIds(array_map(static fn (Member $m) => $m->userId, $members));
+        $users = $this->users->findManyByIds(array_map(static fn (Member $member) => $member->userId, $members));
 
         $views = [];
         foreach ($members as $member) {
@@ -36,7 +36,7 @@ final readonly class ListMembersHandler implements QueryHandler
                 $views[] = new MemberView($user->id->value, $user->name, $user->email->value, $member->role->value, $member->joinedAt);
             }
         }
-        usort($views, static fn (MemberView $a, MemberView $b) => [$a->role, $a->joinedAt] <=> [$b->role, $b->joinedAt]);
+        usort($views, static fn (MemberView $first, MemberView $second) => [$first->role, $first->joinedAt] <=> [$second->role, $second->joinedAt]);
 
         return $views;
     }

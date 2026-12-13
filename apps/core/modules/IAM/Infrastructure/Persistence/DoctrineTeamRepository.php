@@ -20,7 +20,7 @@ use Modules\Shared\Infrastructure\Persistence\Reflector;
  */
 final readonly class DoctrineTeamRepository implements TeamRepository
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $entityManager)
     {
     }
 
@@ -33,32 +33,32 @@ final readonly class DoctrineTeamRepository implements TeamRepository
 
         // Remoções antes das inclusões: remover e readicionar a mesma pessoa gera a mesma chave.
         $removed = false;
-        foreach ($this->em->getRepository(Member::class)->findBy(['storeId' => $team->storeId]) as $stored) {
+        foreach ($this->entityManager->getRepository(Member::class)->findBy(['storeId' => $team->storeId]) as $stored) {
             if (($current[$stored->userId->value] ?? null) !== $stored) {
-                $this->em->remove($stored);
+                $this->entityManager->remove($stored);
                 $removed = true;
             }
         }
         if ($removed) {
-            $this->em->flush();
+            $this->entityManager->flush();
         }
 
         foreach ($current as $member) {
-            $this->em->persist($member);
+            $this->entityManager->persist($member);
         }
-        $this->em->flush();
+        $this->entityManager->flush();
     }
 
     public function findByStore(StoreId $storeId): ?Team
     {
         // SQL nativo para ordenar também pela PK física (id), que não é mapeada: ordem estável entre membros
         // que entraram no mesmo instante. O resultado continua sendo de entidades gerenciadas.
-        $rsm = new ResultSetMappingBuilder($this->em);
-        $rsm->addRootEntityFromClassMetadata(Member::class, 'm');
+        $resultSetMapping = new ResultSetMappingBuilder($this->entityManager);
+        $resultSetMapping->addRootEntityFromClassMetadata(Member::class, 'm');
         /** @var list<Member> $rows */
-        $rows = $this->em->createNativeQuery(
-            'SELECT '.$rsm->generateSelectClause().' FROM iam_memberships m WHERE m.store_uuid = :store ORDER BY m.joined_at, m.id',
-            $rsm,
+        $rows = $this->entityManager->createNativeQuery(
+            'SELECT '.$resultSetMapping->generateSelectClause().' FROM iam_memberships m WHERE m.store_uuid = :store ORDER BY m.joined_at, m.id',
+            $resultSetMapping,
         )->setParameter('store', $storeId->value)->getResult();
 
         if ([] === $rows) {
@@ -75,13 +75,13 @@ final readonly class DoctrineTeamRepository implements TeamRepository
 
     public function roleOf(StoreId $storeId, UserId $userId): ?Role
     {
-        return $this->em->find(Member::class, ['storeId' => $storeId, 'userId' => $userId])?->role;
+        return $this->entityManager->find(Member::class, ['storeId' => $storeId, 'userId' => $userId])?->role;
     }
 
     public function membershipsOf(UserId $userId): array
     {
         // Leitura simples: DBAL direto (lado de leitura não precisa do ORM).
-        $rows = $this->em->getConnection()->fetchAllAssociative(
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
             'SELECT store_uuid, role FROM iam_memberships WHERE user_uuid = :user ORDER BY joined_at, id',
             ['user' => $userId->value],
         );

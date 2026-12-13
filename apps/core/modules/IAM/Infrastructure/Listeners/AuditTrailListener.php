@@ -31,95 +31,95 @@ final readonly class AuditTrailListener
     }
 
     #[AsEventListener]
-    public function onRegistered(UserRegistered $e): void
+    public function onRegistered(UserRegistered $event): void
     {
-        $this->audit->record('auth.registered', null, $e->userId, $e->userId->value, ['provider' => $e->provider ?? 'password']);
+        $this->audit->record('auth.registered', null, $event->userId, $event->userId->value, ['provider' => $event->provider ?? 'password']);
     }
 
     #[AsEventListener]
-    public function onLogin(UserLoggedIn $e): void
+    public function onLogin(UserLoggedIn $event): void
     {
-        $this->audit->record('auth.login_succeeded', null, $e->userId, $e->userId->value, ['method' => $e->method]);
+        $this->audit->record('auth.login_succeeded', null, $event->userId, $event->userId->value, ['method' => $event->method]);
     }
 
     #[AsEventListener]
-    public function onLoginFailed(LoginFailed $e): void
+    public function onLoginFailed(LoginFailed $event): void
     {
-        $this->audit->record('auth.login_failed', null, $e->userId, $e->userId?->value, ['email' => $e->email]);
+        $this->audit->record('auth.login_failed', null, $event->userId, $event->userId?->value, ['email' => $event->email]);
     }
 
     #[AsEventListener]
-    public function onEmailVerified(EmailVerified $e): void
+    public function onEmailVerified(EmailVerified $event): void
     {
-        $this->audit->record('auth.email_verified', null, $e->userId, $e->userId->value);
+        $this->audit->record('auth.email_verified', null, $event->userId, $event->userId->value);
     }
 
     #[AsEventListener]
-    public function onPasswordChanged(PasswordChanged $e): void
+    public function onPasswordChanged(PasswordChanged $event): void
     {
-        $this->audit->record($e->viaReset ? 'auth.password_reset' : 'auth.password_changed', null, $e->userId, $e->userId->value);
+        $this->audit->record($event->viaReset ? 'auth.password_reset' : 'auth.password_changed', null, $event->userId, $event->userId->value);
     }
 
     #[AsEventListener]
-    public function onLinked(ExternalIdentityLinked $e): void
+    public function onLinked(ExternalIdentityLinked $event): void
     {
-        $this->audit->record("auth.{$e->provider}_linked", null, $e->userId, $e->userId->value);
+        $this->audit->record("auth.{$event->provider}_linked", null, $event->userId, $event->userId->value);
     }
 
     #[AsEventListener]
-    public function onUnlinked(ExternalIdentityUnlinked $e): void
+    public function onUnlinked(ExternalIdentityUnlinked $event): void
     {
-        $this->audit->record("auth.{$e->provider}_unlinked", null, $e->userId, $e->userId->value);
+        $this->audit->record("auth.{$event->provider}_unlinked", null, $event->userId, $event->userId->value);
     }
 
     #[AsEventListener]
-    public function onMemberJoined(MemberJoined $e): void
+    public function onMemberJoined(MemberJoined $event): void
     {
-        if (!$e->founder) {
+        if (!$event->founder) {
             return; // entrada por convite já é registrada em member.invitation_accepted
         }
-        $this->audit->record('store.created', $e->storeId, $e->userId, $e->storeId->value, ['role' => $e->role->value]);
+        $this->audit->record('store.created', $event->storeId, $event->userId, $event->storeId->value, ['role' => $event->role->value]);
     }
 
     #[AsEventListener]
-    public function onInvitationSent(InvitationSent $e): void
+    public function onInvitationSent(InvitationSent $event): void
     {
-        $this->audit->record($e->resent ? 'member.invitation_resent' : 'member.invited', $e->storeId, $e->invitedBy, $e->invitationId->value, [
-            'email' => $e->email,
-            'role' => $e->role->value,
+        $this->audit->record($event->resent ? 'member.invitation_resent' : 'member.invited', $event->storeId, $event->invitedBy, $event->invitationId->value, [
+            'email' => $event->email,
+            'role' => $event->role->value,
         ]);
     }
 
     #[AsEventListener]
-    public function onInvitationRevoked(InvitationRevoked $e): void
+    public function onInvitationRevoked(InvitationRevoked $event): void
     {
-        $this->audit->record('member.invitation_revoked', $e->storeId, $e->revokedBy, $e->invitationId->value, ['email' => $e->email]);
+        $this->audit->record('member.invitation_revoked', $event->storeId, $event->revokedBy, $event->invitationId->value, ['email' => $event->email]);
     }
 
     #[AsEventListener]
-    public function onInvitationAccepted(InvitationAccepted $e): void
+    public function onInvitationAccepted(InvitationAccepted $event): void
     {
-        $this->audit->record('member.invitation_accepted', $e->storeId, $e->userId, $e->userId->value, ['role' => $e->role->value]);
+        $this->audit->record('member.invitation_accepted', $event->storeId, $event->userId, $event->userId->value, ['role' => $event->role->value]);
     }
 
     #[AsEventListener]
-    public function onRoleChanged(MemberRoleChanged $e): void
+    public function onRoleChanged(MemberRoleChanged $event): void
     {
-        $this->audit->record('member.role_changed', $e->storeId, $e->actorId, $e->userId->value, [
-            'from' => $e->from->value,
-            'to' => $e->to->value,
+        $this->audit->record('member.role_changed', $event->storeId, $event->actorId, $event->userId->value, [
+            'from' => $event->from->value,
+            'to' => $event->to->value,
         ]);
     }
 
     #[AsEventListener]
-    public function onRemoved(MemberRemoved $e): void
+    public function onRemoved(MemberRemoved $event): void
     {
-        $this->audit->record('member.removed', $e->storeId, $e->actorId, $e->userId->value, ['role' => $e->role->value]);
+        $this->audit->record('member.removed', $event->storeId, $event->actorId, $event->userId->value, ['role' => $event->role->value]);
     }
 
     #[AsEventListener]
-    public function onLeft(MemberLeft $e): void
+    public function onLeft(MemberLeft $event): void
     {
-        $this->audit->record('member.left', $e->storeId, $e->userId, $e->userId->value, ['role' => $e->role->value]);
+        $this->audit->record('member.left', $event->storeId, $event->userId, $event->userId->value, ['role' => $event->role->value]);
     }
 }

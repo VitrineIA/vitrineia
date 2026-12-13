@@ -27,7 +27,7 @@ final readonly class JwtSessionTokens implements SessionTokens
     private const string ISSUER = 'vitrineia-core';
 
     public function __construct(
-        private Connection $db,
+        private Connection $connection,
         private Clock $clock,
         private RequestContext $request,
         #[Autowire('%env(JWT_SECRET)%')] private string $secret,
@@ -47,7 +47,7 @@ final readonly class JwtSessionTokens implements SessionTokens
         if ('' === $refreshToken) {
             return null;
         }
-        $row = $this->db->fetchAssociative(
+        $row = $this->connection->fetchAssociative(
             'SELECT uuid, family_uuid, user_uuid, expires_at, rotated_at, revoked_at FROM iam_refresh_tokens WHERE token_hash = :h FOR UPDATE',
             ['h' => SecretToken::hash($refreshToken)],
         );
@@ -58,20 +58,20 @@ final readonly class JwtSessionTokens implements SessionTokens
         $now = $this->clock->now();
         if (null !== $row['rotated_at']) {
             // Reuso de um token já trocado: possível roubo. Revoga a família inteira.
-            $this->db->executeStatement(
+            $this->connection->executeStatement(
                 'UPDATE iam_refresh_tokens SET revoked_at = :now WHERE family_uuid = :f AND revoked_at IS NULL',
-                ['now' => Dates::toDb($now), 'f' => $row['family_uuid']],
+                ['now' => Dates::toDatabase($now), 'f' => $row['family_uuid']],
             );
 
             return null;
         }
-        if (Dates::fromDb((string) $row['expires_at']) <= $now) {
+        if (Dates::fromDatabase((string) $row['expires_at']) <= $now) {
             return null;
         }
 
-        $this->db->executeStatement(
+        $this->connection->executeStatement(
             'UPDATE iam_refresh_tokens SET rotated_at = :now WHERE uuid = :id',
-            ['now' => Dates::toDb($now), 'id' => $row['uuid']],
+            ['now' => Dates::toDatabase($now), 'id' => $row['uuid']],
         );
 
         return $this->issueInFamily(UserId::fromString((string) $row['user_uuid']), (string) $row['family_uuid']);
@@ -79,10 +79,10 @@ final readonly class JwtSessionTokens implements SessionTokens
 
     public function revoke(string $refreshToken): void
     {
-        $this->db->executeStatement(
+        $this->connection->executeStatement(
             'UPDATE iam_refresh_tokens SET revoked_at = :now
              WHERE family_uuid = (SELECT family_uuid FROM iam_refresh_tokens WHERE token_hash = :h) AND revoked_at IS NULL',
-            ['now' => Dates::toDb($this->clock->now()), 'h' => SecretToken::hash($refreshToken)],
+            ['now' => Dates::toDatabase($this->clock->now()), 'h' => SecretToken::hash($refreshToken)],
         );
     }
 
@@ -90,16 +90,16 @@ final readonly class JwtSessionTokens implements SessionTokens
     {
         $keepFamily = null;
         if (null !== $exceptRefreshToken && '' !== $exceptRefreshToken) {
-            $keepFamily = $this->db->fetchOne(
+            $keepFamily = $this->connection->fetchOne(
                 'SELECT family_uuid FROM iam_refresh_tokens WHERE token_hash = :h AND user_uuid = :u',
                 ['h' => SecretToken::hash($exceptRefreshToken), 'u' => $userId->value],
             );
         }
 
-        $this->db->executeStatement(
+        $this->connection->executeStatement(
             'UPDATE iam_refresh_tokens SET revoked_at = :now
              WHERE user_uuid = :u AND revoked_at IS NULL AND (CAST(:keep AS uuid) IS NULL OR family_uuid <> CAST(:keep AS uuid))',
-            ['now' => Dates::toDb($this->clock->now()), 'u' => $userId->value, 'keep' => \is_string($keepFamily) ? $keepFamily : null],
+            ['now' => Dates::toDatabase($this->clock->now()), 'u' => $userId->value, 'keep' => \is_string($keepFamily) ? $keepFamily : null],
         );
     }
 
@@ -135,13 +135,13 @@ final readonly class JwtSessionTokens implements SessionTokens
 
         $refresh = SecretToken::generate();
         $expiresAt = $now->add(new \DateInterval(self::REFRESH_TTL));
-        $this->db->insert('iam_refresh_tokens', [
+        $this->connection->insert('iam_refresh_tokens', [
             'uuid' => Uuid::uuid7()->toString(),
             'family_uuid' => $familyId,
             'user_uuid' => $userId->value,
             'token_hash' => SecretToken::hash($refresh),
-            'expires_at' => Dates::toDb($expiresAt),
-            'created_at' => Dates::toDb($now),
+            'expires_at' => Dates::toDatabase($expiresAt),
+            'created_at' => Dates::toDatabase($now),
             'ip' => $this->request->ip(),
             'user_agent' => $this->request->userAgent(),
         ]);

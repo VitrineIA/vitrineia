@@ -2,12 +2,19 @@ includes:
     - vendor/phpstan/phpstan-symfony/extension.neon
     - vendor/phpstan/phpstan-phpunit/extension.neon
 
+rules:
+    # Nomes descritivos (Object Calisthenics 6, "não abrevie"). Ver CLAUDE.md da raiz.
+    - Tools\PHPStan\DescriptiveNameRule
+
 parameters:
     level: 8
     paths:
         - src
         - modules
         - tests
+        - tools
+    excludePaths:
+        - tests/Unit/Tools/PHPStan/Data
     tmpDir: var/cache/phpstan
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml

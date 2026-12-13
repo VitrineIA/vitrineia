@@ -28,7 +28,7 @@ final readonly class MembershipView
             $storeName,
             $storeSlug,
             $role->value,
-            array_map(static fn (Permission $p) => $p->value, $role->permissions()),
+            array_map(static fn (Permission $permission) => $permission->value, $role->permissions()),
         );
     }
 }

@@ -2,7 +2,7 @@
 
 import { DropdownMenu as DropdownPrimitive } from "radix-ui";
 import * as React from "react";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
 export const DropdownMenu = DropdownPrimitive.Root;
 export const DropdownMenuTrigger = DropdownPrimitive.Trigger;
@@ -18,7 +18,7 @@ export function DropdownMenuContent({
     <DropdownPrimitive.Portal>
       <DropdownPrimitive.Content
         sideOffset={sideOffset}
-        className={cn(
+        className={classNames(
           "z-50 min-w-[12rem] overflow-hidden rounded-md border border-border bg-surface-raised p-1 text-foreground shadow-xl",
           className,
         )}
@@ -35,7 +35,7 @@ export function DropdownMenuItem({
   className,
   ...props
 }: React.ComponentProps<typeof DropdownPrimitive.Item>) {
-  return <DropdownPrimitive.Item className={cn(itemClasses, className)} {...props} />;
+  return <DropdownPrimitive.Item className={classNames(itemClasses, className)} {...props} />;
 }
 
 export function DropdownMenuRadioItem({
@@ -44,7 +44,7 @@ export function DropdownMenuRadioItem({
   ...props
 }: React.ComponentProps<typeof DropdownPrimitive.RadioItem>) {
   return (
-    <DropdownPrimitive.RadioItem className={cn(itemClasses, "pr-8", className)} {...props}>
+    <DropdownPrimitive.RadioItem className={classNames(itemClasses, "pr-8", className)} {...props}>
       {children}
       <span className="absolute right-2 flex items-center">
         <DropdownPrimitive.ItemIndicator>
@@ -61,7 +61,7 @@ export function DropdownMenuLabel({
 }: React.ComponentProps<typeof DropdownPrimitive.Label>) {
   return (
     <DropdownPrimitive.Label
-      className={cn("px-2 py-1.5 text-xs font-medium text-muted", className)}
+      className={classNames("px-2 py-1.5 text-xs font-medium text-muted", className)}
       {...props}
     />
   );
@@ -72,6 +72,9 @@ export function DropdownMenuSeparator({
   ...props
 }: React.ComponentProps<typeof DropdownPrimitive.Separator>) {
   return (
-    <DropdownPrimitive.Separator className={cn("my-1 h-px bg-border", className)} {...props} />
+    <DropdownPrimitive.Separator
+      className={classNames("my-1 h-px bg-border", className)}
+      {...props}
+    />
   );
 }

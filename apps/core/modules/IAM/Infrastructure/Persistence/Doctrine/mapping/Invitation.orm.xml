@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mapeamento do ORM fora do Domain: a classe de domínio não conhece o Doctrine. Regras: docs/architecture/backend-modules.md -->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="Modules\IAM\Domain\Invitation" table="iam_invitations">
+        <id name="id" type="invitation_id" column="uuid"/>
+        <field name="storeId" type="store_id" column="store_uuid"/>
+        <field name="email" type="email"/>
+        <field name="role" type="string" length="16" enum-type="Modules\IAM\Domain\ValueObject\Role"/>
+        <field name="invitedBy" type="user_id" column="invited_by"/>
+        <field name="tokenHash" type="string" length="64" column="token_hash" unique="true"/>
+        <field name="status" type="string" length="16" enum-type="Modules\IAM\Domain\ValueObject\InvitationStatus"/>
+        <field name="expiresAt" type="utc_datetime" column="expires_at"/>
+        <field name="createdAt" type="utc_datetime" column="created_at"/>
+        <field name="acceptedAt" type="utc_datetime" column="accepted_at" nullable="true"/>
+        <field name="acceptedBy" type="user_id" column="accepted_by" nullable="true"/>
+    </entity>
+</doctrine-mapping>

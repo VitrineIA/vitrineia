@@ -19,10 +19,10 @@ final class Reflector
      */
     public static function hydrate(string $class, array $properties): object
     {
-        $ref = new \ReflectionClass($class);
-        $object = $ref->newInstanceWithoutConstructor();
+        $reflection = new \ReflectionClass($class);
+        $object = $reflection->newInstanceWithoutConstructor();
         foreach ($properties as $name => $value) {
-            $ref->getProperty($name)->setValue($object, $value);
+            $reflection->getProperty($name)->setValue($object, $value);
         }
 
         return $object;

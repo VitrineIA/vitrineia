@@ -32,8 +32,8 @@ export async function logout(allDevices = false): Promise<void> {
 export async function register(input: RegisterInput): Promise<User> {
   const body: RegisterInput = { name: input.name, email: input.email, password: input.password };
   if (input.invitationToken) body.invitationToken = input.invitationToken;
-  const res = await api.post<DataEnvelope<User>>("/api/auth/register", body, { auth: false });
-  return res.data;
+  const response = await api.post<DataEnvelope<User>>("/api/auth/register", body, { auth: false });
+  return response.data;
 }
 
 export function verifyEmail(token: string): Promise<void> {

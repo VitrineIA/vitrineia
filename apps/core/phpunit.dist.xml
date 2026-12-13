@@ -15,6 +15,8 @@
         <ini name="error_reporting" value="-1" />
         <server name="APP_ENV" value="test" force="true" />
         <env name="APP_ENV" value="test" force="true" />
+        <!-- O container exporta FRONTEND_URL com a porta local (APP_PORT); os testes usam sempre a padrão. -->
+        <env name="FRONTEND_URL" value="http://localhost:3000" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
     </php>
 

@@ -34,8 +34,8 @@ final class ConnectionGuard implements ResetInterface
 
         try {
             $this->connection->executeQuery('SELECT 1');
-        } catch (\Throwable $e) {
-            $this->logger->warning('Database connection lost, reconnecting.', ['exception' => $e]);
+        } catch (\Throwable $exception) {
+            $this->logger->warning('Database connection lost, reconnecting.', ['exception' => $exception]);
             $this->connection->close();
         }
     }

@@ -10,7 +10,7 @@ use Doctrine\Migrations\AbstractMigration;
 /**
  * IAM: usuários, identidades externas, equipes (memberships), convites, tokens e auditoria.
  */
-final class Version20261213000200 extends AbstractMigration
+final class Version20261213000200_CreateIamTables extends AbstractMigration
 {
     public function getDescription(): string
     {

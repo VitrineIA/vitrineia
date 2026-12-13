@@ -16,7 +16,7 @@ export const navigation = {
     this.pathname = "/";
     this.searchParams = new URLSearchParams();
     this.params = {};
-    Object.values(this.router).forEach((fn) => fn.mockReset());
+    Object.values(this.router).forEach((mockFunction) => mockFunction.mockReset());
   },
 };
 

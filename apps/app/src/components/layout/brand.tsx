@@ -1,13 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
 /** Logo VitrineIA (wordmark branco, para fundos escuros). */
 export function BrandLogo({ className, href = "/" }: { className?: string; href?: string }) {
   return (
     <Link
       href={href}
-      className={cn("inline-flex items-center rounded-md", className)}
+      className={classNames("inline-flex items-center rounded-md", className)}
       aria-label="VitrineIA, ir para o início"
     >
       <Image src="/logo.png" alt="VitrineIA" width={140} height={29} priority />

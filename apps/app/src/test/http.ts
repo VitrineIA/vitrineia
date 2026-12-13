@@ -28,20 +28,20 @@ type Handler = (url: URL, init: RequestInit) => Response | Promise<Response>;
  * Rotas não mapeadas falham o teste. Retorna o mock para inspecionar chamadas.
  */
 export function mockApi(routes: Record<string, Handler>) {
-  const fn = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(typeof input === "string" ? input : input.toString());
     const key = `${(init.method ?? "GET").toUpperCase()} ${url.pathname}`;
     const handler = routes[key];
     if (!handler) throw new Error(`Rota não mockada: ${key}`);
     return handler(url, init);
   });
-  vi.stubGlobal("fetch", fn);
-  return fn;
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
 }
 
 /** Chamadas feitas a uma rota (`"GET /api/me"`). */
-export function callsTo(fn: ReturnType<typeof mockApi>, key: string) {
-  return fn.mock.calls.filter(([input, init]) => {
+export function callsTo(fetchMock: ReturnType<typeof mockApi>, key: string) {
+  return fetchMock.mock.calls.filter(([input, init]) => {
     const url = new URL(typeof input === "string" ? input : input.toString());
     return (
       `${((init as RequestInit | undefined)?.method ?? "GET").toUpperCase()} ${url.pathname}` ===
@@ -52,8 +52,8 @@ export function callsTo(fn: ReturnType<typeof mockApi>, key: string) {
 
 export function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
   });
   return { promise, resolve };
 }

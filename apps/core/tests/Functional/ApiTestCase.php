@@ -29,18 +29,18 @@ abstract class ApiTestCase extends WebTestCase
         /** @var \Symfony\Component\Cache\Adapter\AdapterInterface $limiterCache */
         $limiterCache = static::getContainer()->get('rate_limiter.cache');
         $limiterCache->clear();
-        $this->db()->executeStatement(
+        $this->connection()->executeStatement(
             'TRUNCATE iam_users, iam_external_identities, iam_memberships, iam_invitations, iam_one_time_tokens,
              iam_refresh_tokens, iam_oauth_states, iam_audit_events, store_stores RESTART IDENTITY CASCADE',
         );
     }
 
-    protected function db(): Connection
+    protected function connection(): Connection
     {
-        /** @var Connection $db */
-        $db = static::getContainer()->get('doctrine.dbal.default_connection');
+        /** @var Connection $connection */
+        $connection = static::getContainer()->get('doctrine.dbal.default_connection');
 
-        return $db;
+        return $connection;
     }
 
     protected function clock(): FrozenClock
@@ -106,8 +106,8 @@ abstract class ApiTestCase extends WebTestCase
         $json = $this->api('POST', '/api/auth/register', $body);
         $this->assertStatus(201);
         if ($verified) {
-            $this->db()->executeStatement('UPDATE iam_users SET email_verified_at = :now WHERE email = :e', [
-                'now' => Dates::toDb(new \DateTimeImmutable()),
+            $this->connection()->executeStatement('UPDATE iam_users SET email_verified_at = :now WHERE email = :e', [
+                'now' => Dates::toDatabase(new \DateTimeImmutable()),
                 'e' => strtolower($email),
             ]);
         }

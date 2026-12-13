@@ -23,8 +23,8 @@ final class MessengerCommandBus implements CommandBus
     {
         try {
             return $this->handle($command);
-        } catch (HandlerFailedException $e) {
-            throw $e->getPrevious() ?? $e;
+        } catch (HandlerFailedException $exception) {
+            throw $exception->getPrevious() ?? $exception;
         }
     }
 }

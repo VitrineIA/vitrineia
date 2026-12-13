@@ -124,9 +124,9 @@ final class TeamTest extends ApiTestCase
         $this->assertError(410, 'invitation_not_pending', $this->api('POST', "/api/invitations/{$revokedToken}/accept", null, $this->login('b@loja.com')));
 
         $this->register('a@loja.com');
-        $tokenA = $this->login('a@loja.com');
+        $inviteeToken = $this->login('a@loja.com');
         $this->clock()->advance('+8 days');
-        $this->assertError(410, 'invitation_expired', $this->api('POST', "/api/invitations/{$expiring}/accept", null, $tokenA));
+        $this->assertError(410, 'invitation_expired', $this->api('POST', "/api/invitations/{$expiring}/accept", null, $inviteeToken));
     }
 
     public function test_resend_invitation_invalidates_old_token(): void

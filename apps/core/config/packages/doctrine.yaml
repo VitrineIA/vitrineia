@@ -3,8 +3,53 @@ doctrine:
         url: '%env(resolve:DATABASE_URL)%'
         server_version: '17'
         profiling_collect_backtrace: '%kernel.debug%'
+        # Tipos dos value objects. Ficam na Infrastructure: o Domain não conhece o Doctrine.
+        types:
+            utc_datetime: Modules\Shared\Infrastructure\Persistence\Doctrine\Type\UtcDateTimeType
+            email: Modules\Shared\Infrastructure\Persistence\Doctrine\Type\EmailType
+            store_id: Modules\Shared\Infrastructure\Persistence\Doctrine\Type\StoreIdType
+            user_id: Modules\IAM\Infrastructure\Persistence\Doctrine\Type\UserIdType
+            invitation_id: Modules\IAM\Infrastructure\Persistence\Doctrine\Type\InvitationIdType
+            hashed_password: Modules\IAM\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
+
+    # ORM só no lado de escrita (agregados). Leituras/listagens usam DBAL. Regras: ADR 0007.
+    # No Swoole o EntityManager é limpo (clear) entre requisições e recriado se ficou fechado:
+    # o registry do DoctrineBundle tem a tag kernel.reset. Ver LongRunningProcessTest.
+    orm:
+        validate_xml_mapping: true
+        naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        auto_mapping: false
+        mappings:
+            IAM:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/modules/IAM/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'Modules\IAM\Domain'
+            Store:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/modules/Store/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'Modules\Store\Domain'
 
 when@test:
     doctrine:
         dbal:
             dbname_suffix: '_test%env(default::TEST_TOKEN)%'
+
+when@prod:
+    doctrine:
+        orm:
+            query_cache_driver:
+                type: pool
+                pool: doctrine.system_cache_pool
+            result_cache_driver:
+                type: pool
+                pool: doctrine.result_cache_pool
+
+    framework:
+        cache:
+            pools:
+                doctrine.result_cache_pool:
+                    adapter: cache.app
+                doctrine.system_cache_pool:
+                    adapter: cache.system

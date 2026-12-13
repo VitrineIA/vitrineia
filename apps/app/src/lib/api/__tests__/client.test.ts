@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/errors";
 import { tokenStore } from "@/lib/api/token";
 import { callsTo, deferred, errorResponse, jsonResponse, mockApi, rejectionOf } from "@/test/http";
 
-const token = (t: string) => ({ accessToken: t, tokenType: "Bearer", expiresIn: 900 });
+const token = (accessToken: string) => ({ accessToken, tokenType: "Bearer", expiresIn: 900 });
 
 function authHeader(init: unknown): string | undefined {
   return ((init as RequestInit).headers as Record<string, string>).Authorization;
@@ -116,15 +116,15 @@ describe("apiClient", () => {
       tokenStore.set("expirado");
       const gate = deferred<Response>();
       const fetch = mockApi({
-        "GET /api/a": (_u, init) =>
+        "GET /api/a": (_url, init) =>
           authHeader(init) === "Bearer novo"
             ? jsonResponse("a")
             : errorResponse(401, "unauthenticated"),
-        "GET /api/b": (_u, init) =>
+        "GET /api/b": (_url, init) =>
           authHeader(init) === "Bearer novo"
             ? jsonResponse("b")
             : errorResponse(401, "unauthenticated"),
-        "GET /api/c": (_u, init) =>
+        "GET /api/c": (_url, init) =>
           authHeader(init) === "Bearer novo"
             ? jsonResponse("c")
             : errorResponse(401, "unauthenticated"),
@@ -141,9 +141,12 @@ describe("apiClient", () => {
 
     it("chamadas diretas concorrentes a refreshAccessToken compartilham a requisição", async () => {
       const fetch = mockApi({ "POST /api/auth/refresh": () => jsonResponse(token("t1")) });
-      const [a, b] = await Promise.all([refreshAccessToken(), refreshAccessToken()]);
-      expect(a).toBe("t1");
-      expect(b).toBe("t1");
+      const [firstToken, secondToken] = await Promise.all([
+        refreshAccessToken(),
+        refreshAccessToken(),
+      ]);
+      expect(firstToken).toBe("t1");
+      expect(secondToken).toBe("t1");
       expect(fetch).toHaveBeenCalledTimes(1);
       // Depois de terminar, um novo refresh faz nova requisição.
       await refreshAccessToken();

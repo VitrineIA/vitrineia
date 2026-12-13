@@ -42,15 +42,15 @@ services:
     # Shared Kernel: portas e adaptadores
     Modules\Shared\Domain\Clock: '@Modules\Shared\Infrastructure\SystemClock'
     Modules\Shared\Application\EventDispatcher: '@Modules\Shared\Infrastructure\Messaging\SymfonyEventDispatcher'
-    Modules\Shared\Application\TransactionManager: '@Modules\Shared\Infrastructure\Persistence\DbalTransactionManager'
+    Modules\Shared\Application\TransactionManager: '@Modules\Shared\Infrastructure\Persistence\DoctrineTransactionManager'
     Modules\Shared\Application\CommandBus: '@Modules\Shared\Infrastructure\Messaging\MessengerCommandBus'
     Modules\Shared\Application\QueryBus: '@Modules\Shared\Infrastructure\Messaging\MessengerQueryBus'
     Modules\Shared\Application\RequestContext: '@Modules\Shared\Infrastructure\Http\HttpRequestContext'
 
     # IAM
-    Modules\IAM\Domain\Repository\UserRepository: '@Modules\IAM\Infrastructure\Persistence\DbalUserRepository'
-    Modules\IAM\Domain\Repository\TeamRepository: '@Modules\IAM\Infrastructure\Persistence\DbalTeamRepository'
-    Modules\IAM\Domain\Repository\InvitationRepository: '@Modules\IAM\Infrastructure\Persistence\DbalInvitationRepository'
+    Modules\IAM\Domain\Repository\UserRepository: '@Modules\IAM\Infrastructure\Persistence\DoctrineUserRepository'
+    Modules\IAM\Domain\Repository\TeamRepository: '@Modules\IAM\Infrastructure\Persistence\DoctrineTeamRepository'
+    Modules\IAM\Domain\Repository\InvitationRepository: '@Modules\IAM\Infrastructure\Persistence\DoctrineInvitationRepository'
     Modules\IAM\Domain\Service\PasswordHasher: '@Modules\IAM\Infrastructure\Services\NativePasswordHasher'
     Modules\IAM\Application\Port\OneTimeTokens: '@Modules\IAM\Infrastructure\Services\DbalOneTimeTokens'
     Modules\IAM\Application\Port\SessionTokens: '@Modules\IAM\Infrastructure\Services\JwtSessionTokens'
@@ -61,7 +61,7 @@ services:
     Modules\IAM\Application\Port\StoreDirectory: '@Modules\IAM\Infrastructure\Integration\StoreDirectoryAdapter'
 
     # Store
-    Modules\Store\Domain\Repository\StoreRepository: '@Modules\Store\Infrastructure\Persistence\DbalStoreRepository'
+    Modules\Store\Domain\Repository\StoreRepository: '@Modules\Store\Infrastructure\Persistence\DoctrineStoreRepository'
     Modules\Store\Application\Port\UserDirectory: '@Modules\Store\Infrastructure\Integration\UserDirectoryAdapter'
 
 when@test:

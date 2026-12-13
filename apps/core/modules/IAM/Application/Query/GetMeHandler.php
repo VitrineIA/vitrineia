@@ -27,7 +27,7 @@ final readonly class GetMeHandler implements QueryHandler
     {
         $user = $this->users->findById(UserId::fromString($query->userId)) ?? throw IamException::userNotFound();
         $memberships = $this->teams->membershipsOf($user->id);
-        $stores = $this->stores->findMany(array_map(static fn (array $m) => $m['storeId'], $memberships));
+        $stores = $this->stores->findMany(array_map(static fn (array $membership) => $membership['storeId'], $memberships));
 
         $views = [];
         foreach ($memberships as $membership) {
@@ -37,7 +37,7 @@ final readonly class GetMeHandler implements QueryHandler
             }
             $views[] = MembershipView::of($store->id, $store->name, $store->slug, $membership['role']);
         }
-        usort($views, static fn (MembershipView $a, MembershipView $b) => strcasecmp($a->storeName, $b->storeName));
+        usort($views, static fn (MembershipView $first, MembershipView $second) => strcasecmp($first->storeName, $second->storeName));
 
         return new MeView(UserView::from($user), $views);
     }

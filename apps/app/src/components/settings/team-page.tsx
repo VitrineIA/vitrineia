@@ -63,8 +63,8 @@ export function RoleBadge({ role }: { role: Role }) {
 function TableSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div className="flex flex-col gap-3" role="status" aria-label="Carregando">
-      {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-12 w-full" />
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} className="h-12 w-full" />
       ))}
     </div>
   );
@@ -84,7 +84,7 @@ function TeamPageContent() {
   const [members, setMembers] = React.useState<Load<Member[]>>({ kind: "loading" });
   const [invitations, setInvitations] = React.useState<Load<Invitation[]>>({ kind: "loading" });
   const [version, setVersion] = React.useState(0);
-  const reload = React.useCallback(() => setVersion((v) => v + 1), []);
+  const reload = React.useCallback(() => setVersion((currentVersion) => currentVersion + 1), []);
 
   const canView = can("member.view");
   const canInvite = can("member.invite.manager") || can("member.invite.owner");
@@ -101,7 +101,10 @@ function TeamPageContent() {
       .catch(fail(setMembers));
     listInvitations(storeId, controller.signal)
       .then((data) =>
-        setInvitations({ kind: "ready", data: data.filter((i) => i.status === "pending") }),
+        setInvitations({
+          kind: "ready",
+          data: data.filter((invitation) => invitation.status === "pending"),
+        }),
       )
       .catch(fail(setInvitations));
     return () => controller.abort();
@@ -422,7 +425,10 @@ function TeamPageContent() {
       >
         <div className="flex flex-col gap-2">
           <Label htmlFor="new-role">Papel</Label>
-          <Select value={newRole} onValueChange={(v) => setNewRole(v as Role)}>
+          <Select
+            value={newRole}
+            onValueChange={(selectedRole) => setNewRole(selectedRole as Role)}
+          >
             <SelectTrigger id="new-role">
               <SelectValue />
             </SelectTrigger>

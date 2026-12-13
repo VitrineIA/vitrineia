@@ -77,8 +77,8 @@ final class CompleteGoogleAuthHandler extends EventDispatchingHandler implements
             return StartGoogleAuthHandler::INTENT_LINK === $pending->intent
                 ? $this->link($pending, $profile)
                 : $this->login($pending, $profile, $email);
-        } catch (IamException $e) {
-            return GoogleAuthResult::failure($pending->intent, $e->errorCode(), $pending->redirectTo);
+        } catch (IamException $exception) {
+            return GoogleAuthResult::failure($pending->intent, $exception->errorCode(), $pending->redirectTo);
         }
     }
 

@@ -35,3 +35,21 @@ ${api_domain} {
 	reverse_proxy 127.0.0.1:${core_port}
 	log
 }
+%{ for name, site in laravel_sites ~}
+
+# Site Laravel "${name}" (PHP-FPM 8.5, /srv/sites/${name})
+${site.domain} {
+	encode zstd gzip
+	import security_headers
+	root * /srv/sites/${name}/current/public
+	php_fastcgi unix//run/php/site-${name}.sock
+	file_server
+	log
+}
+%{ for domain in site.redirect_domains ~}
+
+${domain} {
+	redir https://${site.domain}{uri} permanent
+}
+%{ endfor ~}
+%{ endfor ~}

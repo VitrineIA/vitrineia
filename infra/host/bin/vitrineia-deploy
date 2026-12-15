@@ -46,7 +46,7 @@ console() {
     -p User=vitrineia -p Group=vitrineia \
     -p EnvironmentFile=/etc/vitrineia/runtime.env -p EnvironmentFile=/etc/vitrineia/core.env \
     -p WorkingDirectory="$1" \
-    /usr/bin/php bin/console "${@:2}" --no-interaction
+    /usr/bin/php8.4 bin/console "${@:2}" --no-interaction
 }
 
 # 2. Extração (código pertence ao root; só var/ e .next/cache são graváveis pelo app)

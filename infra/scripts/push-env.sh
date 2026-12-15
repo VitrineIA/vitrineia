@@ -5,7 +5,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-host="$(terraform -chdir=terraform output -raw server_ip)"
+host="${VITRINEIA_HOST:-$(terraform -chdir=terraform output -raw server_ip)}"
 sent=0
 for name in core app backup; do
   file="env/$name.env"

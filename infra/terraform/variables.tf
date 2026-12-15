@@ -138,3 +138,18 @@ variable "backup_on_calendar" {
   type        = string
   default     = "*-*-* 03:30:00"
 }
+
+variable "laravel_sites" {
+  description = "Sites Laravel servidos na mesma VPS pelo Caddy + PHP-FPM 8.5, cada um com usuário de sistema, banco PostgreSQL (peer, sem senha) e pool próprios. A chave é o nome curto (usuário, banco e pasta /srv/sites/<nome>)."
+  type = map(object({
+    domain           = string
+    redirect_domains = optional(list(string), [])
+    queue_worker     = optional(bool, false)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name in keys(var.laravel_sites) : can(regex("^[a-z][a-z0-9]{1,20}$", name)) && !contains(["vitrineia", "postgres", "root", "admin", "deploy", "caddy"], name)])
+    error_message = "Use nomes curtos com letras minúsculas e números (viram usuário e banco), diferentes dos usuários do sistema."
+  }
+}

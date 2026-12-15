@@ -15,7 +15,7 @@ output "vps_id" {
 
 output "dns_records_needed" {
   description = "Registros DNS que precisam existir (criados aqui só com manage_dns = true)."
-  value       = { for hostname in concat([var.frontend_domain, var.api_domain], var.frontend_redirect_domains) : hostname => "A ${hostinger_vps.main.ipv4_address}" }
+  value       = { for hostname in concat([var.frontend_domain, var.api_domain], var.frontend_redirect_domains, flatten([for site in values(var.laravel_sites) : concat([site.domain], site.redirect_domains)])) : hostname => "A ${hostinger_vps.main.ipv4_address}" }
 }
 
 output "ssh_admin" {
@@ -37,7 +37,7 @@ output "github_deploy_variables" {
 # Lido por infra/scripts/sync-host.sh para reaplicar a configuração gerada sem recriar a VPS.
 output "host_generated_files" {
   description = "Arquivos de configuração gerados (Caddyfile, runtime.env, timer). Sem segredos."
-  value       = local.generated_files
+  value       = merge(local.generated_files, local.site_pool_files)
 }
 
 # Lido por infra/scripts/sync-host.sh: arquivos estáticos de infra/host e onde ficam na VPS.

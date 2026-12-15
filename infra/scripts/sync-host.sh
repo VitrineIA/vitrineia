@@ -5,7 +5,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-host="$(terraform -chdir=terraform output -raw server_ip)"
+host="${VITRINEIA_HOST:-$(terraform -chdir=terraform output -raw server_ip)}"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 
@@ -37,6 +37,7 @@ systemctl daemon-reload
 sshd -t && systemctl reload ssh
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy
 systemctl reload postgresql@17-main
+/usr/local/sbin/vitrineia-setup-sites
 systemctl restart vitrineia-db-backup.timer
 echo "Arquivos aplicados. Reinicie os apps se mudou runtime.env: sudo systemctl restart vitrineia-core vitrineia-messenger vitrineia-app"
 REMOTE

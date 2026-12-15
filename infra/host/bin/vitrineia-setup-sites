@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Prepara os sites Laravel de /etc/vitrineia/sites.list (gerado pelo Terraform a partir de
+# laravel_sites): usuário de sistema, pastas, banco PostgreSQL com autenticação peer,
+# pool PHP-FPM e fila. Rodar de novo é seguro: nunca apaga dados nem .env.
+set -Eeuo pipefail
+list=/etc/vitrineia/sites.list
+install -d -m 0755 /srv/sites
+[ -s "$list" ] || { echo "Nenhum site Laravel configurado"; exit 0; }
+
+psql_admin() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -tA "$@"; }
+
+while read -r name domain queue; do
+  [ -n "$name" ] || continue
+  echo "== site $name ($domain)"
+  id "$name" >/dev/null 2>&1 || useradd --system --home-dir "/srv/sites/$name" --shell /usr/sbin/nologin "$name"
+
+  base="/srv/sites/$name"
+  install -d -m 0755 -o root -g root "$base" "$base/releases"
+  # shared: .env (root:<site> 0640) e storage (do site). public/storage aponta para
+  # storage/app/public, que precisa ser legível pelo Caddy.
+  install -d -m 0755 -o root -g root "$base/shared"
+  install -d -m 0755 -o "$name" -g "$name" "$base/shared/storage" "$base/shared/storage/app" "$base/shared/storage/app/public"
+  for directory in app/private framework framework/cache framework/cache/data framework/sessions framework/views logs; do
+    install -d -m 0750 -o "$name" -g "$name" "$base/shared/storage/$directory"
+  done
+  if [ -f "$base/shared/.env" ]; then chown "root:$name" "$base/shared/.env"; chmod 0640 "$base/shared/.env"; fi
+
+  # Banco: o papel tem o nome do usuário do sistema (peer pelo socket, sem senha).
+  psql_admin -c "SELECT 1 FROM pg_roles WHERE rolname = '$name'" | grep 1 >/dev/null \
+    || psql_admin -c "CREATE ROLE \"$name\" LOGIN"
+  psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$name'" | grep 1 >/dev/null \
+    || runuser -u postgres -- createdb --owner="$name" --encoding=UTF8 "$name"
+
+  install -m 0644 "/etc/vitrineia/php-fpm/site-$name.conf" "/etc/php/8.5/fpm/pool.d/site-$name.conf"
+
+  if [ "$queue" = queue ]; then
+    systemctl enable "vitrineia-site-queue@$name.service" >/dev/null
+    [ -L "$base/current" ] && systemctl restart "vitrineia-site-queue@$name.service"
+  else
+    systemctl disable --now "vitrineia-site-queue@$name.service" >/dev/null 2>&1 || true
+  fi
+done < "$list"
+
+php-fpm8.5 -t
+systemctl enable php8.5-fpm >/dev/null
+systemctl restart php8.5-fpm

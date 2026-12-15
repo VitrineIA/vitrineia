@@ -22,6 +22,14 @@ permissions:
   pull-requests: read
 
 jobs:
+  secrets:
+    name: Segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Varre os arquivos versionados: segredos, tokens e IP público (o repositório vai ser público).
+      - run: docker run --rm -v "$PWD":/repo -w /repo zricethezav/gitleaks:v8.30.0 dir . --config .gitleaks.toml --redact --no-banner --exit-code 1
+
   changes:
     runs-on: ubuntu-latest
     outputs:

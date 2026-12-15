@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica um site Laravel (laravel_sites) a partir de um checkout local: empacota o
 # origin/<branch> com git archive, envia por SSH e roda vitrineia-site-deploy na VPS.
-#   make site-deploy SITE=devafora REPO=~/Workspace/devafora [BRANCH=main]
-# Sem state do Terraform na máquina, informe o IP: VITRINEIA_HOST=1.2.3.4
+#   make site-deploy SITE=meusite REPO=../meusite [BRANCH=main]
+# Sem state do Terraform na máquina, informe o IP: VITRINEIA_HOST=203.0.113.10
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 

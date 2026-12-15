@@ -1,0 +1,34 @@
+# Varredura de segredos (job "Segredos" da CI). Roda sobre os arquivos versionados.
+# O repositório vai ficar público: nada de segredo, IP de servidor ou dado pessoal aqui.
+title = "VitrineIA"
+
+[extend]
+useDefault = true
+
+# IPv4 público (ex.: IP de origem da VPS, que permite contornar o Cloudflare).
+[[rules]]
+id = "public-ipv4"
+description = "IP público no repositório"
+regex = '''\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b'''
+keywords = ["."]
+  [[rules.allowlists]]
+  description = "Faixas locais, privadas e de documentação; versões de pacote"
+  regexTarget = "match"
+  regexes = [
+    '''^(?:0|10|127)\.''',
+    '''^192\.168\.''',
+    '''^172\.(?:1[6-9]|2\d|3[01])\.''',
+    '''^169\.254\.''',
+    '''^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.''',
+    '''^255\.''',
+  ]
+  [[rules.allowlists]]
+  paths = ['''(?:^|/)(?:composer|package-lock|pnpm-lock)\.(?:lock|json|yaml)$''', '''\.svg$''']
+
+[[allowlists]]
+description = "Valores fictícios de teste e de desenvolvimento local"
+paths = [
+  '''^apps/core/\.env(?:\.test)?$''',
+  '''^apps/core/tests/''',
+  '''^apps/app/src/.*\.test\.tsx?$''',
+]

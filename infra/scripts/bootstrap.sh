@@ -6,7 +6,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-host="$(terraform -chdir=terraform output -raw server_ip)"
+host="${VITRINEIA_HOST:-$(terraform -chdir=terraform output -raw server_ip)}"
 user="${BOOTSTRAP_USER:-root}"
 script="$(mktemp)"
 trap 'rm -f "$script"' EXIT

@@ -1,6 +1,6 @@
 # Infraestrutura da VitrineIA com Terraform (VPS Hostinger)
 
-Guia para subir e operar a produção da v2 sem o Laravel Forge. As decisões estão nos ADRs [0010](../adr/0010-infra-terraform.md) (Terraform, systemd, deploy) e [0011](../adr/0011-vps-hostinger.md) (Hostinger); as specs são as issues #29 e #31.
+Guia para subir e operar a produção da v2 sem o Laravel Forge. As decisões estão nos ADRs [0010](../adr/0010-infra-terraform.md) (Terraform, systemd, deploy), [0011](../adr/0011-vps-hostinger.md) (Hostinger) e [0012](../adr/0012-sites-laravel-na-vps.md) (sites Laravel na mesma VPS); as specs são as issues #29, #31 e #33.
 
 > **Pronto para provisionar ≠ provisionado.** Este repositório tem tudo para preparar a VPS, mas nada foi criado nem alterado ainda. O primeiro `terraform apply` pode **comprar uma VPS** na Hostinger e só deve ser rodado por quem responde pela conta.
 
@@ -28,9 +28,15 @@ Guia para subir e operar a produção da v2 sem o Laravel Forge. As decisões es
                    │    ├─ www.vitrineia.app ─────► 301 para vitrineia.app
                    │    └─ api.vitrineia.app ─────► 127.0.0.1:8000  vitrineia-core.service     (php + Swoole)
                    ├─ vitrineia-messenger.service   (messenger:consume async)
-                   └─ PostgreSQL 17                  (só socket local, auth peer, sem senha)
+                   │    ├─ devafora.com ──────────► PHP-FPM 8.5  pool site-devafora   (/srv/sites/devafora)
+                   │    └─ hintify.io ────────────► PHP-FPM 8.5  pool site-hintify    (/srv/sites/hintify)
+                   ├─ vitrineia-site-queue@devafora (queue:work)
+                   ├─ Redis                          (só 127.0.0.1; cache dos sites Laravel)
+                   └─ PostgreSQL 17                  (só socket local, auth peer, sem senha; um banco por site)
                           └─ vitrineia-db-backup.timer → pg_dump diário → bucket S3 (fora da Hostinger)
 ```
+
+Os sites Laravel (devafora.com e hintify.io) vêm da variável `laravel_sites` e estão descritos na seção 6, "Sites Laravel".
 
 O **Caddy** é o único processo exposto à internet. Ele recebe tudo nas portas 80/443, emite e renova os certificados HTTPS e encaminha pelo domínio: `api.` para o Swoole, o resto para o Next.js. O **Swoole** é o servidor de aplicação do PHP (mantém o Symfony carregado em memória); ele e o Next.js escutam só em `127.0.0.1`.
 
@@ -509,6 +515,43 @@ sudo vitrineia-db-restore --remote vitrineia-20261213T063000Z.dump
 ```
 
 ou de um arquivo local: `sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-pre-deploy-<release>.dump`. A restauração pede confirmação, faz um dump de segurança, para a API e o worker e sobe tudo de volta no fim.
+
+### Sites Laravel
+
+Cada entrada de `laravel_sites` no tfvars vira um site servido pelo mesmo Caddy, com PHP-FPM 8.5 (a VitrineIA usa PHP 8.4 + Swoole; os dois convivem):
+
+```hcl
+laravel_sites = {
+  devafora = { domain = "devafora.com", redirect_domains = ["www.devafora.com"], queue_worker = true }
+  hintify  = { domain = "hintify.io", redirect_domains = ["www.hintify.io"] }
+}
+```
+
+| O quê | Onde |
+| --- | --- |
+| Usuário de sistema e papel/banco PostgreSQL | `devafora` (peer pelo socket, sem senha) |
+| Código | `/srv/sites/devafora/releases/<id>`, com `current` apontando para a release no ar |
+| `.env` e `storage` | `/srv/sites/devafora/shared` (o `.env` é `root:devafora 0640`) |
+| Pool PHP-FPM | `/etc/php/8.5/fpm/pool.d/site-devafora.conf`, socket `/run/php/site-devafora.sock` |
+| Fila (se `queue_worker = true`) | `vitrineia-site-queue@devafora` (`journalctl -u vitrineia-site-queue@devafora`) |
+
+Publicar a partir do checkout local do site (empacota o `origin/main`, não o que estiver sem commit):
+
+```bash
+make site-deploy SITE=devafora REPO=~/Workspace/devafora
+```
+
+O primeiro deploy cria o `.env` a partir do `.env.example` do repositório, já apontando para o PostgreSQL local e o Redis, com um `APP_KEY` novo. Para mudar variáveis (SMTP, por exemplo), edite o `.env` na VPS e rode `php8.5 artisan optimize` como o usuário do site:
+
+```bash
+sudo -e /srv/sites/devafora/shared/.env
+```
+
+```bash
+cd /srv/sites/devafora/current && sudo -u devafora php8.5 artisan optimize
+```
+
+Site novo: acrescente em `laravel_sites`, `make infra-plan` / `make infra-apply`, `make infra-sync-host` (cria usuário, banco e pool) e aponte o DNS para o `server_ip`.
 
 ### Mudanças de infraestrutura
 

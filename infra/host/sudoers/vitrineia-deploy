@@ -1,3 +1,3 @@
-# O usuário deploy (GitHub Actions) só pode publicar, voltar versão e ver o status.
+# O usuário deploy (GitHub Actions) só pode publicar (VitrineIA e sites Laravel), voltar versão e ver o status.
 # Os scripts validam os argumentos; o deploy não tem sudo para mais nada.
-deploy ALL=(root) NOPASSWD: /usr/local/sbin/vitrineia-deploy, /usr/local/sbin/vitrineia-rollback, /usr/local/sbin/vitrineia-status
+deploy ALL=(root) NOPASSWD: /usr/local/sbin/vitrineia-deploy, /usr/local/sbin/vitrineia-rollback, /usr/local/sbin/vitrineia-status, /usr/local/sbin/vitrineia-site-deploy

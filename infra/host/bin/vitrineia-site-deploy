@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Publica uma release de um site Laravel de /etc/vitrineia/sites.list. Não usa Terraform.
+#
+#   sudo vitrineia-site-deploy <site> <release-id>
+#
+# Espera /home/deploy/incoming/site-<site>-<release-id>.tar.gz com o código (git archive).
+# Passos: extrai em releases/<id>, liga .env e storage do shared, composer (sem dev),
+# build do front (npm), migrations, caches, troca o symlink current, recarrega o
+# PHP-FPM e confere a resposta. No primeiro deploy cria o .env a partir do .env.example,
+# já apontando para o PostgreSQL local (peer) e o Redis.
+set -Eeuo pipefail
+
+site="${1:-}"
+release_id="${2:-}"
+[[ "$site" =~ ^[a-z][a-z0-9]{1,20}$ ]] || { echo "Uso: vitrineia-site-deploy <site> <AAAAMMDDTHHMMSSZ-sha>" >&2; exit 64; }
+[[ "$release_id" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,40}$ ]] || { echo "Uso: vitrineia-site-deploy <site> <AAAAMMDDTHHMMSSZ-sha>" >&2; exit 64; }
+
+read -r _ domain queue < <(awk -v site="$site" '$1 == site' /etc/vitrineia/sites.list) || true
+[ -n "${domain:-}" ] || { echo "Site $site não está em /etc/vitrineia/sites.list" >&2; exit 1; }
+
+base="/srv/sites/$site"
+archive="/home/deploy/incoming/site-$site-$release_id.tar.gz"
+target="$base/releases/$release_id"
+staging="$target.partial"
+keep_releases=5
+[ -f "$archive" ] || { echo "Falta $archive" >&2; exit 1; }
+
+exec 9>"/run/vitrineia-site-$site.lock"
+flock -n 9 || { echo "Outro deploy de $site em andamento" >&2; exit 75; }
+log() { echo "[site $site $release_id] $*"; }
+
+# PHP 8.5 como "php" para o build (o plugin Wayfinder do Vite chama php artisan).
+php_bin_dir=/usr/local/lib/vitrineia/php85
+install -d "$php_bin_dir" && ln -sf /usr/bin/php8.5 "$php_bin_dir/php"
+export PATH="$php_bin_dir:$PATH" COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_HOME=/root/.composer
+
+as_site() { (cd "$1" && runuser -u "$site" -- env HOME="$base" /usr/bin/php8.5 artisan "${@:2}" --no-interaction); }
+
+set_env() {  # set_env <arquivo> <CHAVE> <valor>
+  local file="$1" key="$2" value="$3"
+  if grep -qE "^#? ?$key=" "$file"; then
+    sed -i -E "s|^#? ?$key=.*|$key=$value|" "$file"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+  fi
+}
+
+# 1. Extração (código do root; só storage e bootstrap/cache são do site)
+rm -rf "$staging"
+install -d -m 0755 "$staging"
+tar -xzf "$archive" -C "$staging" --no-same-owner
+chown -R root:root "$staging"
+chmod -R go-w "$staging"
+log "extraído"
+
+# 2. .env e storage compartilhados entre releases
+env_file="$base/shared/.env"
+if [ ! -f "$env_file" ]; then
+  log "primeiro deploy: criando $env_file"
+  if [ -f "$staging/.env.example" ]; then cp "$staging/.env.example" "$env_file"; else : > "$env_file"; fi
+  set_env "$env_file" APP_ENV production
+  set_env "$env_file" APP_DEBUG false
+  set_env "$env_file" APP_URL "https://$domain"
+  set_env "$env_file" APP_KEY "base64:$(php8.5 -r 'echo base64_encode(random_bytes(32));')"
+  set_env "$env_file" DB_CONNECTION pgsql
+  set_env "$env_file" DB_HOST /var/run/postgresql
+  set_env "$env_file" DB_PORT 5432
+  set_env "$env_file" DB_DATABASE "$site"
+  set_env "$env_file" DB_USERNAME "$site"
+  set_env "$env_file" DB_PASSWORD ""
+  set_env "$env_file" REDIS_CLIENT phpredis
+  set_env "$env_file" REDIS_HOST 127.0.0.1
+  set_env "$env_file" REDIS_PORT 6379
+  set_env "$env_file" REDIS_PREFIX "${site}_"
+  set_env "$env_file" CACHE_PREFIX "${site}_"
+  set_env "$env_file" SESSION_SECURE_COOKIE true
+  set_env "$env_file" LOG_LEVEL warning
+fi
+chown "root:$site" "$env_file" && chmod 0640 "$env_file"
+ln -sfn "$env_file" "$staging/.env"
+rm -rf "$staging/storage"
+ln -sfn "$base/shared/storage" "$staging/storage"
+install -d -m 0755 "$staging/public"
+rm -rf "$staging/public/storage"
+ln -sfn ../storage/app/public "$staging/public/storage"
+install -d -m 0755 -o "$site" -g "$site" "$staging/bootstrap/cache"
+
+# 3. Dependências e build do front
+log "composer install"
+/usr/bin/php8.5 /usr/local/bin/composer install --working-dir="$staging" --no-dev --optimize-autoloader \
+  --no-interaction --no-progress --prefer-dist --no-scripts
+if [ -f "$staging/package.json" ]; then
+  log "npm ci + build"
+  (cd "$staging" && npm ci --no-audit --no-fund --loglevel=error && npm run build && rm -rf node_modules)
+fi
+chown -R "$site:$site" "$staging/bootstrap/cache"
+# O build pode ter gerado arquivos dentro de storage (compartilhado) como root.
+chown -R "$site:$site" "$base/shared/storage"
+
+# 4. Laravel: descoberta de pacotes e migrations (como o usuário do site)
+as_site "$staging" package:discover
+log "migrations"
+as_site "$staging" migrate --force
+
+# 5. Troca atômica
+previous="$(readlink -e "$base/current" 2>/dev/null || true)"
+mv "$staging" "$target"
+# Os caches guardam caminhos absolutos: só depois de a release estar no lugar final.
+as_site "$target" optimize
+ln -sfn "$target" "$base/current.tmp" && mv -Tf "$base/current.tmp" "$base/current"
+systemctl reload php8.5-fpm
+[ "$queue" = queue ] && systemctl restart "vitrineia-site-queue@$site.service"
+log "no ar; conferindo https://$domain"
+
+# 6. Health check pelo Caddy local (certificado ainda não emitido não derruba o deploy)
+status=000
+for _attempt in $(seq 1 10); do
+  status="$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$domain:443:127.0.0.1" "https://$domain/" || true)"
+  [ "$status" != 000 ] && break
+  sleep 2
+done
+if [[ "$status" =~ ^5 ]]; then
+  log "falhou (HTTP $status)"
+  if [ -n "$previous" ] && [ -d "$previous" ] && [ "$previous" != "$target" ]; then
+    ln -sfn "$previous" "$base/current.tmp" && mv -Tf "$base/current.tmp" "$base/current"
+    systemctl reload php8.5-fpm
+    log "voltou para $(basename "$previous")"
+    rm -rf "$target"
+  else
+    log "primeiro deploy: a release fica no ar para diagnóstico (storage/logs/laravel.log)"
+  fi
+  exit 1
+fi
+[ "$status" = 000 ] && log "aviso: sem resposta HTTPS local (certificado ainda não emitido?)"
+log "ok (HTTP $status)"
+
+# 7. Limpeza
+find "$base/releases" -mindepth 1 -maxdepth 1 -type d -name '*.partial' -exec rm -rf {} +
+mapfile -t old_releases < <(ls -1d "$base"/releases/*/ 2>/dev/null | sort -r | tail -n +$((keep_releases + 1)))
+for old in "${old_releases[@]}"; do [ "$(readlink -f "$old")" != "$(readlink -f "$base/current")" ] && rm -rf "$old"; done
+rm -f "$archive"

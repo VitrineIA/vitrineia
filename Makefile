@@ -5,8 +5,10 @@ CORE_RUN=$(DC) run --rm --no-deps core
 APP=$(DC) exec app
 TF=terraform -chdir=infra/terraform
 ARGS=$(filter-out $@,$(MAKECMDGOALS))
+# Processos do paratest (make grum e make paratest); cada um usa o banco vitrineia_test<N>.
+TEST_PROCESSES?=4
 
-.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-catalog infra-init infra-check infra-import infra-plan infra-apply infra-output infra-env infra-bootstrap infra-sync-host site-deploy infra-ssh infra-status
+.PHONY: help go go-hard up setup env down restart sh logs log clear grum hooks test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-catalog infra-init infra-check infra-import infra-plan infra-apply infra-output infra-env infra-bootstrap infra-sync-host site-deploy infra-ssh infra-status
 
 help:
 	@echo ""
@@ -39,6 +41,8 @@ help:
 	@echo "Testing:"
 	@echo "  make test [filter]     Run backend tests"
 	@echo "  make paratest          Run backend tests in parallel"
+	@echo "  make grum              Pre-commit checks: CS Fixer, PHPStan, Deptrac, parallel tests (GrumPHP)"
+	@echo "  make hooks             Enable the versioned git hooks (.githooks)"
 	@echo "  make test-coverage     Generate HTML coverage report"
 	@echo "  make app-test          Run frontend tests"
 	@echo ""
@@ -79,6 +83,7 @@ help:
 	@:
 
 go:
+	make hooks
 	make env
 	make down
 	make up
@@ -140,6 +145,20 @@ messenger:
 	$(DC) --profile workers up -d messenger
 
 # Quality
+grum: ## Checagens do pre-commit: CS Fixer, PHPStan, Deptrac e testes em paralelo (GrumPHP)
+	@$(DC) ps --status running --services | grep -qx core || { echo "Container core parado: rode make up (ou git commit --no-verify para pular)."; exit 1; }
+	@$(MAKE) --no-print-directory db-test
+	@# O GrumPHP lê a lista de arquivos do Git (caminhos apps/core/...): recria a estrutura
+	@# do monorepo com links, já que o container só monta apps/core e o .git (só leitura).
+	$(DC) exec -T -e APP_ENV=test \
+		-e GRUMPHP_GIT_WORKING_DIR=/tmp/monorepo -e GRUMPHP_GIT_REPOSITORY_DIR=/var/www/.git -e GRUMPHP_PROJECT_DIR=/tmp/monorepo/apps/core \
+		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+		core sh -c 'mkdir -p /tmp/monorepo/apps && ln -sfn /var/www/core /tmp/monorepo/apps/core && ln -sfn /var/www/.git /tmp/monorepo/.git && vendor/bin/grumphp run --no-interaction < /dev/null'
+
+hooks: ## Ativa os hooks versionados (.githooks): o pre-commit roda make grum
+	git config core.hooksPath .githooks
+	@echo "Hooks ativos: .githooks/pre-commit"
+
 stan:
 	$(CORE) vendor/bin/phpstan analyse --memory-limit=1G
 
@@ -163,7 +182,7 @@ test:
 	$(DC) exec -e APP_ENV=test core vendor/bin/phpunit $(if $(ARGS),--filter $(ARGS),)
 
 paratest:
-	$(DC) exec -e APP_ENV=test core vendor/bin/paratest --processes=4 $(ARGS)
+	$(DC) exec -e APP_ENV=test core vendor/bin/paratest --processes=$(TEST_PROCESSES) $(ARGS)
 
 test-coverage:
 	$(DC) exec -e APP_ENV=test -e XDEBUG_MODE=coverage core php -d zend_extension=xdebug vendor/bin/phpunit --coverage-html=coverage $(ARGS)
@@ -184,9 +203,11 @@ db-reset:
 	make db-migrate
 	make db-seed
 
-db-test:
-	$(DC) exec -e APP_ENV=test core bin/console doctrine:database:create --if-not-exists
-	$(DC) exec -e APP_ENV=test core bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+db-test: ## Prepara o banco de teste e os bancos dos processos paralelos (paratest)
+	@for token in "" $(shell seq 1 $(TEST_PROCESSES)); do \
+		$(DC) exec -T -e APP_ENV=test -e TEST_TOKEN=$$token core bin/console doctrine:database:create --if-not-exists --quiet && \
+		$(DC) exec -T -e APP_ENV=test -e TEST_TOKEN=$$token core bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --quiet || exit 1; \
+	done
 
 # Frontend
 app-sh:

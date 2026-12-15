@@ -8,6 +8,8 @@ x-core: &core
   image: vitrineia-core:dev
   volumes:
     - ./apps/core:/var/www/core
+    # Só leitura, para o GrumPHP (make grum) enxergar o repositório.
+    - ./.git:/var/www/.git:ro
   environment:
     APP_ENV: dev
     DATABASE_URL: postgresql://vitrineia:vitrineia@postgres:5432/vitrineia?serverVersion=17&charset=utf8

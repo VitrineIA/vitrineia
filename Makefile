@@ -248,7 +248,7 @@ infra-bootstrap:
 	infra/scripts/bootstrap.sh
 
 site-deploy:
-	@test -n "$(SITE)" -a -n "$(REPO)" || { echo "Uso: make site-deploy SITE=devafora REPO=~/Workspace/devafora [BRANCH=main]"; exit 1; }
+	@test -n "$(SITE)" -a -n "$(REPO)" || { echo "Uso: make site-deploy SITE=meusite REPO=../meusite [BRANCH=main]"; exit 1; }
 	infra/scripts/site-deploy.sh $(SITE) $(REPO) $(or $(BRANCH),main)
 
 infra-env:

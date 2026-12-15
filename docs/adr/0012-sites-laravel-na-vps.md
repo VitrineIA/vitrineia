@@ -5,7 +5,7 @@
 - **Spec:** #33
 
 ## Contexto
-A VPS da Hostinger (ADR 0011) também serve dois sites Laravel que estavam no Forge: devafora.com e hintify.io. O Forge sai de cena, e a mesma VPS precisa servir os três sites, com PostgreSQL e Redis compartilhados.
+A VPS da Hostinger (ADR 0011) também serve outros sites Laravel que estavam no Forge, fora do produto VitrineIA. O Forge sai de cena, e a mesma VPS precisa servir todos, com PostgreSQL e Redis compartilhados. A lista real de sites fica no `terraform.tfvars`, fora do Git.
 
 ## Decisão
 - **Uma VPS, um Caddy.** A VitrineIA continua como no ADR 0010 (Swoole + Next.js). Os sites Laravel entram pela variável `laravel_sites` do Terraform: cada um tem um bloco no Caddyfile e um pool PHP-FPM próprio, e pode ter uma fila (`vitrineia-site-queue@<site>`).
@@ -14,6 +14,6 @@ A VPS da Hostinger (ADR 0011) também serve dois sites Laravel que estavam no Fo
 - **Deploy por release**, como na VitrineIA. `vitrineia-site-deploy` recebe o código (`git archive`), roda composer, build do front, migrations e caches, troca o symlink e confere a resposta; se der 5xx, volta para a release anterior. `make site-deploy` publica a partir de um checkout local; o mesmo comando serve para um workflow de CI no repositório de cada site.
 
 ## Consequências
-- Os quatro processos (Swoole, Next.js, PHP-FPM, PostgreSQL) dividem 1 vCPU e 4 GB. O PHP-FPM sob demanda não ocupa memória sem tráfego. Se apertar, sobe-se o plano no hPanel.
-- Um problema no servidor derruba os três sites; os backups precisam cobrir os três bancos (`vitrineia-db-backup` cobre só o da VitrineIA por enquanto).
+- Os processos (Swoole, Next.js, PHP-FPM, PostgreSQL) dividem 1 vCPU e 4 GB. O PHP-FPM sob demanda não ocupa memória sem tráfego. Se apertar, sobe-se o plano no hPanel.
+- Um problema no servidor derruba todos os sites; os backups precisam cobrir todos os bancos (`vitrineia-db-backup` cobre só o da VitrineIA por enquanto).
 - O build do front dos sites Laravel roda na VPS (npm). É simples e serve enquanto os builds forem pequenos; se pesar, ele vai para o CI de cada repositório.

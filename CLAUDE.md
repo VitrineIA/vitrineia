@@ -81,6 +81,7 @@ Nomes por extenso, sem abreviação: é a regra 6 do Object Calisthenics ("não 
 ## Não faça
 
 - Não comite `.env`, chaves, tokens ou credenciais do Google/Stripe.
+- O repositório vai ser público. Não coloque em código, docs, commits, issues ou PRs: IP real de servidor, ids de conta/VPS, caminhos da máquina de alguém, dados de clientes ou de pessoas. Use exemplos (`203.0.113.10`, `meusite.com.br`). Notas de operação com dados reais ficam em `docs/private/`, que o Git ignora. O job "Segredos" (gitleaks, `.gitleaks.toml`) quebra a CI se algo escapar.
 - Não rode `terraform apply` nem altere produção sem autorização explícita de quem responde pela conta. Segredos nunca vão para variáveis Terraform, user data ou state (ADR 0010).
 - Não altere migrations já mergeadas: crie uma nova.
 - Não use `localStorage` para tokens nem `dangerouslySetInnerHTML` com dado do usuário.

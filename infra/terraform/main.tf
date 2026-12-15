@@ -12,6 +12,9 @@ locals {
     "/usr/local/sbin/vitrineia-db-restore"                  = { path = "bin/vitrineia-db-restore", mode = "0755" }
     "/usr/local/sbin/vitrineia-setup-postgres"              = { path = "bin/vitrineia-setup-postgres", mode = "0755" }
     "/usr/local/sbin/vitrineia-status"                      = { path = "bin/vitrineia-status", mode = "0755" }
+    "/usr/local/sbin/vitrineia-setup-sites"                 = { path = "bin/vitrineia-setup-sites", mode = "0755" }
+    "/usr/local/sbin/vitrineia-site-deploy"                 = { path = "bin/vitrineia-site-deploy", mode = "0755" }
+    "/etc/systemd/system/vitrineia-site-queue@.service"     = { path = "systemd/vitrineia-site-queue@.service", mode = "0644" }
     "/etc/systemd/system/vitrineia-core.service"            = { path = "systemd/vitrineia-core.service", mode = "0644" }
     "/etc/systemd/system/vitrineia-app.service"             = { path = "systemd/vitrineia-app.service", mode = "0644" }
     "/etc/systemd/system/vitrineia-messenger.service"       = { path = "systemd/vitrineia-messenger.service", mode = "0644" }
@@ -32,6 +35,7 @@ locals {
       api_domain                = var.api_domain
       app_port                  = var.app_port
       core_port                 = var.core_port
+      laravel_sites             = var.laravel_sites
     })
     "/etc/vitrineia/runtime.env" = templatefile("${path.module}/../host/runtime.env.tftpl", {
       frontend_domain   = var.frontend_domain
@@ -40,10 +44,15 @@ locals {
       core_port         = var.core_port
       swoole_worker_num = var.swoole_worker_num
     })
+    "/etc/vitrineia/sites.list" = join("", [for name, site in var.laravel_sites : "${name} ${site.domain} ${site.queue_worker ? "queue" : "-"}\n"])
     "/etc/systemd/system/vitrineia-db-backup.timer" = templatefile("${path.module}/../host/systemd/vitrineia-db-backup.timer.tftpl", {
       backup_on_calendar = var.backup_on_calendar
     })
   }
+
+  # Um pool PHP-FPM por site Laravel. Ficam em /etc/vitrineia/php-fpm e só vão para o
+  # pool.d depois que o usuário do site existe (vitrineia-setup-sites).
+  site_pool_files = { for name, site in var.laravel_sites : "/etc/vitrineia/php-fpm/site-${name}.conf" => templatefile("${path.module}/../host/php/site-pool.conf.tftpl", { name = name }) }
 
   # Script que prepara a VPS (o equivalente ao cloud-init, que a Hostinger não recebe).
   # Roda como root logo depois da instalação do sistema numa VPS comprada pelo Terraform;
@@ -56,7 +65,7 @@ locals {
     bootstrap_env    = base64gzip("SSH_ALLOWED_CIDRS=\"${join(" ", var.ssh_allowed_cidrs)}\"\n")
     bootstrap_script = base64gzip(file("${path.module}/../host/bin/vitrineia-bootstrap"))
     host_files       = { for destination, file in local.host_files : destination => { mode = file.mode, content = base64gzip(file("${path.module}/../host/${file.path}")) } }
-    generated_files  = { for destination, content in local.generated_files : destination => base64gzip(content) }
+    generated_files  = { for destination, content in merge(local.generated_files, local.site_pool_files) : destination => base64gzip(content) }
   })
 }
 

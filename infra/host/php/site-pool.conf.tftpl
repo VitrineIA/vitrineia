@@ -1,0 +1,23 @@
+; Gerado pelo Terraform (infra/host/php/site-pool.conf.tftpl). Pool PHP-FPM 8.5 do
+; site Laravel "${name}": roda como o usuário ${name} (que é também o papel dele no
+; PostgreSQL, por peer) e só o Caddy fala com o socket.
+[site-${name}]
+user = ${name}
+group = ${name}
+listen = /run/php/site-${name}.sock
+listen.owner = caddy
+listen.group = caddy
+listen.mode = 0660
+
+; Sob demanda: sem tráfego, nenhum processo parado ocupando memória.
+pm = ondemand
+pm.max_children = 6
+pm.process_idle_timeout = 30s
+pm.max_requests = 500
+
+catch_workers_output = yes
+decorate_workers_output = no
+php_admin_value[memory_limit] = 256M
+php_admin_value[expose_php] = Off
+php_admin_value[upload_max_filesize] = 20M
+php_admin_value[post_max_size] = 20M

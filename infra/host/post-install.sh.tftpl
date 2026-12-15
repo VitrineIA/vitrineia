@@ -31,7 +31,14 @@ apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef
 # O login de root e por senha é desligado pelo sshd-vitrineia.conf (AllowUsers admin deploy).
 setup_user() {
   local name="$1" comment="$2" groups="$3" key="$4"
-  id "$name" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --comment "$comment" "$name"
+  if ! id "$name" >/dev/null 2>&1; then
+    # Algumas imagens já trazem um grupo com o mesmo nome (ex.: admin): reaproveita.
+    if getent group "$name" >/dev/null; then
+      useradd --create-home --shell /bin/bash --comment "$comment" --gid "$name" "$name"
+    else
+      useradd --create-home --shell /bin/bash --comment "$comment" "$name"
+    fi
+  fi
   usermod --append --groups "$groups" "$name"
   passwd --lock "$name" >/dev/null
   install -d -m 0700 -o "$name" -g "$name" "/home/$name/.ssh"

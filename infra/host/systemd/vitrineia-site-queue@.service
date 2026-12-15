@@ -1,0 +1,26 @@
+[Unit]
+Description=Fila Laravel do site %i (queue:work)
+Documentation=https://github.com/VitrineIA/vitrineia/blob/main/docs/infra/terraform.md
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+# Só sobe depois do primeiro deploy do site.
+ConditionPathExists=/srv/sites/%i/current/artisan
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+WorkingDirectory=/srv/sites/%i/current
+ExecStart=/usr/bin/php8.5 artisan queue:work --sleep=3 --tries=3 --max-time=3600 --no-interaction
+# Sai sozinho a cada hora (--max-time) para soltar memória: always, não on-failure.
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=site-%i-queue
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

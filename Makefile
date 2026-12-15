@@ -6,7 +6,7 @@ APP=$(DC) exec app
 TF=terraform -chdir=infra/terraform
 ARGS=$(filter-out $@,$(MAKECMDGOALS))
 
-.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-catalog infra-init infra-check infra-import infra-plan infra-apply infra-output infra-env infra-bootstrap infra-sync-host infra-ssh infra-status
+.PHONY: help go go-hard up setup env down restart sh logs log clear test paratest test-coverage stan deptrac cs cs-fix lint db-migrate db-seed db-rollback db-reset db-test messenger console make-migration app-sh app-install app-dev app-lint app-typecheck app-test app-build ps infra-catalog infra-init infra-check infra-import infra-plan infra-apply infra-output infra-env infra-bootstrap infra-sync-host site-deploy infra-ssh infra-status
 
 help:
 	@echo ""
@@ -65,6 +65,7 @@ help:
 	@echo "  make infra-apply     aplica o tfplan revisado (cria/altera recursos pagos)"
 	@echo "  make infra-output    IP, DNS e variáveis para o GitHub"
 	@echo "  make infra-bootstrap prepara uma VPS importada (por SSH, como root)"
+	@echo "  make site-deploy SITE=x REPO=dir  publica um site Laravel (laravel_sites)"
 	@echo "  make infra-env       envia infra/env/*.env para /etc/vitrineia na VPS"
 	@echo "  make infra-sync-host reaplica infra/host na VPS sem recriá-la"
 	@echo "  make infra-ssh       SSH como admin"
@@ -245,6 +246,10 @@ infra-output:
 
 infra-bootstrap:
 	infra/scripts/bootstrap.sh
+
+site-deploy:
+	@test -n "$(SITE)" -a -n "$(REPO)" || { echo "Uso: make site-deploy SITE=devafora REPO=~/Workspace/devafora [BRANCH=main]"; exit 1; }
+	infra/scripts/site-deploy.sh $(SITE) $(REPO) $(or $(BRANCH),main)
 
 infra-env:
 	infra/scripts/push-env.sh

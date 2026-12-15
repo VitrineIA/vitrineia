@@ -13,7 +13,7 @@ WorkingDirectory=/srv/vitrineia/core/current
 EnvironmentFile=/etc/vitrineia/runtime.env
 EnvironmentFile=/etc/vitrineia/core.env
 # O worker sai sozinho a cada hora ou ao passar de 256 MB; o systemd sobe outro.
-ExecStart=/usr/bin/php bin/console messenger:consume async --time-limit=3600 --memory-limit=256M --no-interaction
+ExecStart=/usr/bin/php8.4 bin/console messenger:consume async --time-limit=3600 --memory-limit=256M --no-interaction
 Restart=always
 RestartSec=5
 TimeoutStopSec=60

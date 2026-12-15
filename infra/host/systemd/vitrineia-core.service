@@ -14,7 +14,7 @@ WorkingDirectory=/srv/vitrineia/core/current
 # Primeiro a configuração sem segredos (Terraform), depois os segredos (operador).
 EnvironmentFile=/etc/vitrineia/runtime.env
 EnvironmentFile=/etc/vitrineia/core.env
-ExecStart=/usr/bin/php public/index.php
+ExecStart=/usr/bin/php8.4 public/index.php
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=30

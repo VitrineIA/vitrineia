@@ -44,11 +44,23 @@ apt-get update
 "${APT_INSTALL[@]}" \
   php8.4-cli php8.4-common php8.4-pgsql php8.4-intl php8.4-zip php8.4-opcache php8.4-mbstring php8.4-xml php8.4-curl \
   postgresql-17 postgresql-client-17 \
-  nodejs caddy \
+  nodejs caddy redis-server \
   ufw fail2ban unattended-upgrades rclone
 
+# Sites Laravel (laravel_sites): PHP-FPM 8.5 ao lado do PHP 8.4 da VitrineIA. Os dois
+# convivem pelo PPA; cada serviço chama o binário da sua versão (php8.4 / php8.5).
+if [ -s /etc/vitrineia/sites.list ]; then
+  "${APT_INSTALL[@]}" php8.5-fpm php8.5-cli php8.5-common php8.5-pgsql php8.5-mbstring php8.5-xml php8.5-curl \
+    php8.5-zip php8.5-intl php8.5-bcmath php8.5-gd php8.5-redis php8.5-sqlite3
+  if [ ! -x /usr/local/bin/composer ]; then
+    curl -fsSL -o /tmp/composer.phar https://getcomposer.org/download/latest-stable/composer.phar
+    echo "$(curl -fsSL https://getcomposer.org/download/latest-stable/composer.phar.sha256)  /tmp/composer.phar" | sha256sum -c -
+    install -m 0755 /tmp/composer.phar /usr/local/bin/composer && rm -f /tmp/composer.phar
+  fi
+fi
+
 # Swoole: pacote do PPA; se não existir para esta versão, compila pelo PECL.
-if ! php -m | grep -i '^swoole$' >/dev/null; then
+if ! php8.4 -m | grep -i '^swoole$' >/dev/null; then
   if ! "${APT_INSTALL[@]}" php8.4-swoole; then
     "${APT_INSTALL[@]}" php8.4-dev php-pear build-essential libssl-dev libcurl4-openssl-dev libbrotli-dev
     printf '\n\n\n\n\n\n\n\n\n\n' | pecl install swoole
@@ -56,7 +68,7 @@ if ! php -m | grep -i '^swoole$' >/dev/null; then
     phpenmod -v 8.4 swoole
   fi
 fi
-php -m | grep -i '^swoole$' >/dev/null
+php8.4 -m | grep -i '^swoole$' >/dev/null
 
 # --- Usuários e diretórios ---------------------------------------------------
 id vitrineia >/dev/null 2>&1 || useradd --system --home-dir /srv/vitrineia --shell /usr/sbin/nologin vitrineia
@@ -106,6 +118,12 @@ fi
 systemctl daemon-reload
 systemctl enable vitrineia-core.service vitrineia-messenger.service vitrineia-app.service
 systemctl enable --now vitrineia-db-backup.timer
+# O Caddy é o único servidor web: desliga o que ocupar as portas 80/443 (ex.: nginx do Forge).
+for web_server in nginx apache2; do
+  systemctl disable --now "$web_server" >/dev/null 2>&1 || true
+done
+systemctl enable --now redis-server
+/usr/local/sbin/vitrineia-setup-sites
 systemctl enable caddy
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl restart caddy

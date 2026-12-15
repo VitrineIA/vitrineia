@@ -75,6 +75,14 @@ when@test:
         Modules\IAM\Application\Port\GoogleIdentityProvider: '@Tests\Support\FakeGoogleIdentityProvider'
         Tests\Support\FrozenClock:
             public: true
+        # Rate limiter com uma pasta por processo do paratest (TEST_TOKEN): numa pasta só,
+        # o clear() de um processo apagava as tentativas contadas por outro no meio do teste.
+        rate_limiter.cache:
+            class: Symfony\Component\Cache\Adapter\FilesystemAdapter
+            autowire: false
+            autoconfigure: false
+            public: true
+            arguments: ['rate_limiter', 0, '%kernel.cache_dir%/rate_limiter%env(default::TEST_TOKEN)%']
         Modules\Shared\Domain\Clock: '@Tests\Support\FrozenClock'
         Modules\Shared\Infrastructure\Tenancy\TenantContext:
             public: true

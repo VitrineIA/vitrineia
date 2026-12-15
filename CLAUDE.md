@@ -21,6 +21,8 @@ Tudo roda em Docker via `make` (veja `make help`):
 
 - `make go` sobe o ambiente; `make go-hard` zera o banco e roda seed.
 - `make test [filtro]`, `make lint`, `make stan`, `make deptrac`, `make cs-fix`.
+- `make grum` roda o que o hook de pre-commit roda (GrumPHP no container): CS Fixer, PHPStan, Deptrac e testes em paralelo (paratest, um banco por processo). O hook fica em `.githooks/pre-commit`, e o `make go` ativa (`make hooks`). Não pule com `--no-verify` para esconder falha.
+- A `main` só recebe merge por PR com a CI verde (ruleset em `.github/rulesets/main.json`).
 - `make app-test`, `make app-lint`, `make app-build` para o front (site e painel).
 - `make console <comando>` executa `bin/console` no container.
 - `make make-migration CreateActivateTables` cria `apps/core/migrations/Version<timestamp>_CreateActivateTables.php`. O timestamp dá a ordem (o Doctrine ordena pelo nome da classe); o sufixo diz o que a migration faz, em PascalCase (`AddPhoneToIamUsers`). Não use `doctrine:migrations:generate` direto, que gera só o número.

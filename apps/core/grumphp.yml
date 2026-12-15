@@ -1,0 +1,29 @@
+# Checagens locais antes de cada commit (hook .githooks/pre-commit → make grum).
+# Roda dentro do container core. A CI (.github/workflows/ci.yml) repete as mesmas checagens.
+grumphp:
+  stop_on_failure: true
+  process_timeout: 600
+  hide_circumvention_tip: true
+  ascii:
+    failed: ~
+    succeeded: ~
+  # O paralelismo fica nos testes (paratest). O modo parallel do GrumPHP trava neste container.
+  parallel:
+    enabled: false
+
+  tasks:
+    # CS Fixer e Deptrac pelos mesmos comandos da CI: analisam o projeto inteiro, não só a
+    # lista de arquivos do Git (que vem com caminhos relativos à raiz do monorepo).
+    shell:
+      scripts:
+        - ['-c', 'vendor/bin/php-cs-fixer fix --dry-run --diff']
+        - ['-c', 'vendor/bin/deptrac analyse --no-progress']
+    phpstan:
+      configuration: phpstan.dist.neon
+      use_grumphp_paths: false
+      memory_limit: 1G
+    # Testes em paralelo: cada processo usa o banco vitrineia_test<N> (make db-test cria).
+    paratest:
+      processes: 4
+      configuration: phpunit.dist.xml
+      always_execute: true

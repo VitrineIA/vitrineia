@@ -28,15 +28,14 @@ Guia para subir e operar a produção da v2 sem o Laravel Forge. As decisões es
                    │    ├─ www.vitrineia.app ─────► 301 para vitrineia.app
                    │    └─ api.vitrineia.app ─────► 127.0.0.1:8000  vitrineia-core.service     (php + Swoole)
                    ├─ vitrineia-messenger.service   (messenger:consume async)
-                   │    ├─ devafora.com ──────────► PHP-FPM 8.5  pool site-devafora   (/srv/sites/devafora)
-                   │    └─ hintify.io ────────────► PHP-FPM 8.5  pool site-hintify    (/srv/sites/hintify)
-                   ├─ vitrineia-site-queue@devafora (queue:work)
+                   │    └─ <site Laravel> ────────► PHP-FPM 8.5  pool site-<nome>     (/srv/sites/<nome>)
+                   ├─ vitrineia-site-queue@<nome>    (queue:work, opcional)
                    ├─ Redis                          (só 127.0.0.1; cache dos sites Laravel)
                    └─ PostgreSQL 17                  (só socket local, auth peer, sem senha; um banco por site)
                           └─ vitrineia-db-backup.timer → pg_dump diário → bucket S3 (fora da Hostinger)
 ```
 
-Os sites Laravel (devafora.com e hintify.io) vêm da variável `laravel_sites` e estão descritos na seção 6, "Sites Laravel".
+Os sites Laravel vêm da variável `laravel_sites` e estão descritos na seção 6, "Sites Laravel".
 
 O **Caddy** é o único processo exposto à internet. Ele recebe tudo nas portas 80/443, emite e renova os certificados HTTPS e encaminha pelo domínio: `api.` para o Swoole, o resto para o Next.js. O **Swoole** é o servidor de aplicação do PHP (mantém o Symfony carregado em memória); ele e o Next.js escutam só em `127.0.0.1`.
 
@@ -155,7 +154,7 @@ terraform -chdir=infra/terraform apply tfplan       # executa exatamente o plano
 - **Proteger**: depois de cada apply, guarde uma cópia cifrada fora do notebook (1Password, por exemplo):
 
   ```bash
-  cp infra/terraform/terraform.tfstate ~/Backups/vitrineia-tfstate-$(date +%F).json
+  cp infra/terraform/terraform.tfstate <pasta-segura-fora-do-repo>/vitrineia-tfstate-$(date +%F).json
   ```
 
 - **Quando houver mais de um operador**: mova o state para um bucket S3 com bloqueio. Acrescente ao `versions.tf`:
@@ -522,33 +521,33 @@ Cada entrada de `laravel_sites` no tfvars vira um site servido pelo mesmo Caddy,
 
 ```hcl
 laravel_sites = {
-  devafora = { domain = "devafora.com", redirect_domains = ["www.devafora.com"], queue_worker = true }
-  hintify  = { domain = "hintify.io", redirect_domains = ["www.hintify.io"] }
+  meusite = { domain = "meusite.com.br", redirect_domains = ["www.meusite.com.br"], queue_worker = true }
+  outro   = { domain = "outro.dev" }
 }
 ```
 
 | O quê | Onde |
 | --- | --- |
-| Usuário de sistema e papel/banco PostgreSQL | `devafora` (peer pelo socket, sem senha) |
-| Código | `/srv/sites/devafora/releases/<id>`, com `current` apontando para a release no ar |
-| `.env` e `storage` | `/srv/sites/devafora/shared` (o `.env` é `root:devafora 0640`) |
-| Pool PHP-FPM | `/etc/php/8.5/fpm/pool.d/site-devafora.conf`, socket `/run/php/site-devafora.sock` |
-| Fila (se `queue_worker = true`) | `vitrineia-site-queue@devafora` (`journalctl -u vitrineia-site-queue@devafora`) |
+| Usuário de sistema e papel/banco PostgreSQL | `meusite` (peer pelo socket, sem senha) |
+| Código | `/srv/sites/meusite/releases/<id>`, com `current` apontando para a release no ar |
+| `.env` e `storage` | `/srv/sites/meusite/shared` (o `.env` é `root:meusite 0640`) |
+| Pool PHP-FPM | `/etc/php/8.5/fpm/pool.d/site-meusite.conf`, socket `/run/php/site-meusite.sock` |
+| Fila (se `queue_worker = true`) | `vitrineia-site-queue@meusite` (`journalctl -u vitrineia-site-queue@meusite`) |
 
 Publicar a partir do checkout local do site (empacota o `origin/main`, não o que estiver sem commit):
 
 ```bash
-make site-deploy SITE=devafora REPO=~/Workspace/devafora
+make site-deploy SITE=meusite REPO=../meusite
 ```
 
 O primeiro deploy cria o `.env` a partir do `.env.example` do repositório, já apontando para o PostgreSQL local e o Redis, com um `APP_KEY` novo. Para mudar variáveis (SMTP, por exemplo), edite o `.env` na VPS e rode `php8.5 artisan optimize` como o usuário do site:
 
 ```bash
-sudo -e /srv/sites/devafora/shared/.env
+sudo -e /srv/sites/meusite/shared/.env
 ```
 
 ```bash
-cd /srv/sites/devafora/current && sudo -u devafora php8.5 artisan optimize
+cd /srv/sites/meusite/current && sudo -u meusite php8.5 artisan optimize
 ```
 
 Site novo: acrescente em `laravel_sites`, `make infra-plan` / `make infra-apply`, `make infra-sync-host` (cria usuário, banco e pool) e aponte o DNS para o `server_ip`.

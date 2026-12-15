@@ -26,3 +26,5 @@ apps/app/out/
 apps/app/coverage/
 apps/app/next-env.d.ts
 *.tsbuildinfo
+# Notas de operação com dados reais (IP, ids, caminhos locais). Nunca versionar.
+docs/private/

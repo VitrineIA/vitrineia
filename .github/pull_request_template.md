@@ -1,8 +1,8 @@
-## O que muda
+## What changes
 
 Closes #
 
-## Como testar
+## How to test
 
 ```bash
 make go
@@ -10,8 +10,8 @@ make go
 
 ## Checklist
 
-- [ ] Spec ligada e critérios de aceite marcados na issue
-- [ ] Testes cobrindo as regras novas (unitário de domínio, funcional HTTP, componente no front)
-- [ ] `docs/api/openapi.yaml` atualizado se a API mudou
-- [ ] ADR criado se houve decisão estrutural
-- [ ] Sem segredos, `.env` ou credenciais no diff
+- [ ] Spec linked and acceptance criteria checked off in the issue
+- [ ] Tests covering the new rules (domain unit, functional HTTP, frontend component)
+- [ ] `docs/api/openapi.yaml` updated if the API changed
+- [ ] ADR created if there was a structural decision
+- [ ] No secrets, `.env` files or credentials in the diff

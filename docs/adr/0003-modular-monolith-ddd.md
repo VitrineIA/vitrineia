@@ -1,15 +1,15 @@
-# ADR 0003: Monolito modular com bounded contexts (DDD)
+# ADR 0003: Modular monolith with bounded contexts (DDD)
 
-- **Status:** Aceito
-- **Data:** 2026-12-12
+- **Status:** Accepted
+- **Date:** 2026-12-12
 
-## Contexto
-O produto tem domínios distintos (IAM, Loja, Activate, Intelligence, Club, Billing) que compartilham dados e infraestrutura, mas evoluem em ritmos diferentes. A equipe é pequena: microserviços seriam custo operacional sem retorno agora.
+## Context
+The product has distinct domains (IAM, Store, Activate, Intelligence, Club, Billing) that share data and infrastructure but evolve at different paces. The team is small: microservices would be an operational cost with no return right now.
 
-## Decisão
-Uma aplicação Symfony, com um módulo por bounded context em `src/Module/<Contexto>`, camadas Domain / Application / Infrastructure / Presentation e comunicação entre módulos apenas por `Contracts` ou eventos. Fronteiras verificadas com Deptrac na CI. Detalhes em [backend-modules.md](../architecture/backend-modules.md).
+## Decision
+One Symfony application, with one module per bounded context in `src/Module/<Context>`, Domain / Application / Infrastructure / Presentation layers, and communication between modules only through `Contracts` or events. Boundaries are enforced with Deptrac in CI. Details in [backend-modules.md](../architecture/backend-modules.md).
 
-## Consequências
-- Deploy único e transações locais simples.
-- Possibilidade de extrair um módulo como serviço no futuro, se necessário.
-- Mais cerimônia por feature (camadas, mapeamentos), compensada por convenções e geradores documentados para agentes.
+## Consequences
+- Single deployment and simple local transactions.
+- A module can be extracted as a service in the future, if needed.
+- More ceremony per feature (layers, mappings), offset by conventions and generators documented for agents.

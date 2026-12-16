@@ -1,4 +1,4 @@
-Veja [CLAUDE.md](CLAUDE.md) (regras locais do painel) e o `CLAUDE.md` da raiz.
+See [CLAUDE.md](CLAUDE.md) (local rules for the dashboard) and the root `CLAUDE.md`.
 
 @CLAUDE.md
 

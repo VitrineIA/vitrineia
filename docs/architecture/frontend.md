@@ -1,42 +1,42 @@
 # Frontend (`apps/app`)
 
-Painel do lojista em **Next.js 16 (App Router)**, **React 19**, **TypeScript estrito** e **Tailwind CSS v4**, com pnpm. Decisão em [ADR 0004](../adr/0004-nextjs-frontend.md); autenticação em [ADR 0005](../adr/0005-autenticacao.md). Regras do dia a dia para agentes: [`apps/app/CLAUDE.md`](../../apps/app/CLAUDE.md).
+Merchant dashboard in **Next.js 16 (App Router)**, **React 19**, **strict TypeScript** and **Tailwind CSS v4**, with pnpm. Decision in [ADR 0004](../adr/0004-nextjs-frontend.md); authentication in [ADR 0005](../adr/0005-autenticacao.md). Day-to-day rules for agents: [`apps/app/CLAUDE.md`](../../apps/app/CLAUDE.md).
 
-## Estrutura
+## Structure
 
 ```
 apps/app/
 ├── src/app/
-│   ├── layout.tsx              # raiz: Inter, metadata, <Providers>
-│   ├── globals.css             # tokens de design
-│   ├── (site)/                 # site público (ADR 0009): landing em /, termos, privacidade; menu e rodapé próprios
-│   ├── sitemap.ts, robots.ts   # SEO do site
-│   ├── (auth)/                 # público, layout split-screen com painel de marca
-│   │   └── login (+ cadastro, verificar-email, esqueci-senha, redefinir-senha na spec #14)
-│   ├── (dashboard)/            # área logada: <RequireAuth> + <DashboardShell>
-│   │   ├── painel/             # Visão geral (DASHBOARD_HOME, destino após login)
-│   │   ├── clientes             # base compartilhada pelos produtos
-│   │   ├── activate/{oportunidades,campanhas,resultados}   (Activate; /activate leva a oportunidades)
-│   │   ├── intelligence, club   # produtos "Em breve"
-│   │   ├── lojas/nova          # criar loja
+│   ├── layout.tsx              # root: Inter, metadata, <Providers>
+│   ├── globals.css             # design tokens
+│   ├── (site)/                 # public website (ADR 0009): landing at /, terms, privacy; its own menu and footer
+│   ├── sitemap.ts, robots.ts   # website SEO
+│   ├── (auth)/                 # public, split-screen layout with brand panel
+│   │   └── login (+ cadastro, verificar-email, esqueci-senha, redefinir-senha in spec #14)
+│   ├── (dashboard)/            # logged-in area: <RequireAuth> + <DashboardShell>
+│   │   ├── painel/             # Overview (DASHBOARD_HOME, destination after login)
+│   │   ├── clientes             # customer base shared by the products
+│   │   ├── activate/{oportunidades,campanhas,resultados}   (Activate; /activate leads to oportunidades)
+│   │   ├── intelligence, club   # "Em breve" (coming soon) products
+│   │   ├── lojas/nova          # create store
 │   │   └── configuracoes/{conta,equipe,seguranca}
-│   ├── auth/callback/          # retorno do Google (spec #14/#16)
-│   └── convite/[token]/        # aceitar convite (spec #14)
+│   ├── auth/callback/          # return from Google (spec #14/#16)
+│   └── convite/[token]/        # accept invitation (spec #14)
 ├── src/components/{ui,layout,site,<feature>}
-├── src/content/site/           # textos e preços do site
+├── src/content/site/           # website copy and prices
 ├── src/lib/{api,auth}
-├── Dockerfile                  # alvos dev e prod (standalone)
+├── Dockerfile                  # dev and prod targets (standalone)
 └── .env.example                # NEXT_PUBLIC_API_URL
 ```
 
-O app é essencialmente um **SPA autenticado**: as páginas são Server Components finos (metadata) que renderizam Client Components. Todo dado de loja vem da API com Bearer; nada sensível é renderizado no servidor do Next.
+The app is essentially an **authenticated SPA**: pages are thin Server Components (metadata) that render Client Components. All store data comes from the API with Bearer; nothing sensitive is rendered on the Next server.
 
-## UI e design system
+## UI and design system
 
-- Primitivos próprios no estilo **shadcn/ui** em `src/components/ui` (Button, Input, Label, Card, Badge, Dialog, Table, Select, Avatar, DropdownMenu, Toaster/Sonner, Skeleton, Alert), sobre **Radix** (`radix-ui`) para acessibilidade, `class-variance-authority` para variantes e `lucide-react` para ícones.
-- **Tokens** em `src/app/globals.css`, como CSS variables expostas ao Tailwind via `@theme inline`:
+- Our own primitives in the style of **shadcn/ui** in `src/components/ui` (Button, Input, Label, Card, Badge, Dialog, Table, Select, Avatar, DropdownMenu, Toaster/Sonner, Skeleton, Alert), built on **Radix** (`radix-ui`) for accessibility, `class-variance-authority` for variants and `lucide-react` for icons.
+- **Tokens** in `src/app/globals.css`, as CSS variables exposed to Tailwind via `@theme inline`:
 
-| Token | Valor | Classe |
+| Token | Value | Class |
 | --- | --- | --- |
 | background | `#28233E` | `bg-background` |
 | surface | `#29253D` | `bg-surface` (cards, sidebar) |
@@ -45,63 +45,63 @@ O app é essencialmente um **SPA autenticado**: as páginas são Server Componen
 | muted | `#B8B3C7` | `text-muted` |
 | border | `#40394F` | `border-border` |
 | primary / hover | `#F59E0B` / `#D97706` | `bg-primary`, `hover:bg-primary-hover` |
-| primary-foreground | `#1C1830` | texto sobre laranja |
+| primary-foreground | `#1C1830` | text on orange |
 | success | `#22C55E` | `text-success` |
-| danger / danger-text | `#EF4444` / `#F87171` | fundos/bordas / texto de erro |
-| accent | `#7C5CFF` | detalhes roxos e gradientes |
+| danger / danger-text | `#EF4444` / `#F87171` | backgrounds/borders / error text |
+| accent | `#7C5CFF` | purple details and gradients |
 
-- **Contraste (WCAG AA):** muted 7,4:1, laranja 7,0:1 e sucesso 6,6:1 sobre o fundo. Texto sobre laranja é escuro (8,0:1), porque branco sobre `#F59E0B` dá 2,2:1. O vermelho `#EF4444` tem 4,0:1 e fica só para fundos/bordas; texto de erro usa `#F87171` (5,4:1).
-- **Foco visível** global (`:focus-visible` com contorno laranja), link "Pular para o conteúdo", `aria-invalid`/`aria-describedby` nos campos.
-- Fonte **Inter** (`next/font`). Gradientes sutis roxo/laranja (`bg-brand-gradient`, `bg-glow`).
-- Layout do painel: sidebar fixa em desktop e **drawer** (Dialog do Radix) no mobile; topbar com seletor de loja e menu do usuário; status da API (`GET /health`) no rodapé da sidebar e na Visão geral.
+- **Contrast (WCAG AA):** muted 7.4:1, orange 7.0:1 and success 6.6:1 on the background. Text on orange is dark (8.0:1), because white on `#F59E0B` gives 2.2:1. The red `#EF4444` has 4.0:1 and is used only for backgrounds/borders; error text uses `#F87171` (5.4:1).
+- Global **visible focus** (`:focus-visible` with an orange outline), "Pular para o conteúdo" (skip to content) link, `aria-invalid`/`aria-describedby` on fields.
+- **Inter** font (`next/font`). Subtle purple/orange gradients (`bg-brand-gradient`, `bg-glow`).
+- Dashboard layout: fixed sidebar on desktop and **drawer** (Radix Dialog) on mobile; topbar with store switcher and user menu; API status (`GET /health`) in the sidebar footer and on the Overview.
 
-## Cliente de API (`src/lib/api`)
+## API client (`src/lib/api`)
 
-- `client.ts`: `fetch` com base `NEXT_PUBLIC_API_URL` (padrão `http://localhost:8000`), `credentials: 'include'`, `Accept: application/json`, corpo JSON e `Authorization: Bearer` com o token em memória.
-- `errors.ts`: toda resposta de erro vira `ApiError { status, code, message, details }` conforme o schema `Error` do contrato. Corpos fora do formato e falhas de rede ganham códigos locais (`internal_error`, `unknown_error`, `network_error`) e mensagem em pt-BR.
-- `types.ts`: espelho manual de `docs/api/openapi.yaml`. Contrato mudou → tipos mudam no mesmo PR.
-- Um arquivo por recurso (`auth.ts`, `me.ts`, `stores.ts`, `team.ts`, `invitations.ts`, `audit.ts`, `google.ts`, `health.ts`). Componentes não chamam `fetch` direto.
+- `client.ts`: `fetch` with base `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), `credentials: 'include'`, `Accept: application/json`, JSON body and `Authorization: Bearer` with the in-memory token.
+- `errors.ts`: every error response becomes `ApiError { status, code, message, details }` according to the contract's `Error` schema. Bodies in another format and network failures get local codes (`internal_error`, `unknown_error`, `network_error`) and a message in pt-BR.
+- `types.ts`: manual mirror of `docs/api/openapi.yaml`. Contract changed → types change in the same PR.
+- One file per resource (`auth.ts`, `me.ts`, `stores.ts`, `team.ts`, `invitations.ts`, `audit.ts`, `google.ts`, `health.ts`). Components do not call `fetch` directly.
 
-## Fluxo de autenticação
+## Authentication flow
 
 ```
-Carregar o app ──▶ AuthProvider ──▶ POST /api/auth/refresh (cookie HttpOnly)
-                                     ├─ 200 → token em memória → GET /api/me → authenticated
-                                     └─ 401 → unauthenticated → RequireAuth manda para /login?redirectTo=…
+Load the app ──▶ AuthProvider ──▶ POST /api/auth/refresh (HttpOnly cookie)
+                                   ├─ 200 → token in memory → GET /api/me → authenticated
+                                   └─ 401 → unauthenticated → RequireAuth sends to /login?redirectTo=…
 
-Chamada com Bearer ──▶ 401 unauthenticated ──▶ refresh (single-flight) ──▶ repete 1 vez
-                                                └─ refresh falhou → limpa token → onUnauthenticated → /login
+Call with Bearer ──▶ 401 unauthenticated ──▶ refresh (single-flight) ──▶ retries once
+                                              └─ refresh failed → clears token → onUnauthenticated → /login
 ```
 
-- **Access token só em memória** (`tokenStore`). Recarregar a página perde o token; o refresh silencioso restaura a sessão a partir do cookie `vitrineia_refresh` (HttpOnly, `Path=/api/auth`), que o JavaScript nunca lê.
-- **Single-flight:** várias chamadas com 401 ao mesmo tempo compartilham um único `POST /api/auth/refresh`. Isso é obrigatório porque o refresh token é rotativo e reuso revoga a família inteira (ADR 0005). Entre abas, quando o navegador suporta, o refresh é serializado com **Web Locks** (`navigator.locks`).
-- Só `401` com `code = unauthenticated` dispara refresh; `invalid_credentials` (ex.: senha atual errada) não.
-- CSRF: o refresh e o logout são `POST` com `Content-Type: application/json` (exigência do backend).
-- `AuthProvider` expõe `status`, `user`, `stores`, `activeStore`, `setActiveStore`, `can(permission)`, `login`, `logout`, `refresh` e `reloadMe`.
-- **Loja ativa:** id salvo em `localStorage` (`vitrineia.activeStoreId`); não é segredo. Se a loja salva não estiver mais em `/api/me`, usa a primeira.
-- **Permissões:** `can()` lê `permissions` da loja ativa em `/api/me`. Esconder/desabilitar ações é conveniência; o backend é sempre a autoridade.
-- **Guarda de rota:** `RequireAuth` no layout do grupo `(dashboard)`, no cliente. Não há middleware de servidor porque o Next não enxerga a sessão (o cookie de refresh tem `Path=/api/auth` e domínio da API).
-- `redirectTo` passa por `safeRedirect()`: só caminhos relativos do próprio front (bloqueia `//host` e URLs absolutas).
+- **Access token in memory only** (`tokenStore`). Reloading the page loses the token; the silent refresh restores the session from the `vitrineia_refresh` cookie (HttpOnly, `Path=/api/auth`), which JavaScript never reads.
+- **Single-flight:** several calls getting a 401 at the same time share a single `POST /api/auth/refresh`. This is mandatory because the refresh token is rotating and reuse revokes the entire family (ADR 0005). Across tabs, when the browser supports it, the refresh is serialized with **Web Locks** (`navigator.locks`).
+- Only a `401` with `code = unauthenticated` triggers a refresh; `invalid_credentials` (e.g. wrong current password) does not.
+- CSRF: refresh and logout are `POST` with `Content-Type: application/json` (required by the backend).
+- `AuthProvider` exposes `status`, `user`, `stores`, `activeStore`, `setActiveStore`, `can(permission)`, `login`, `logout`, `refresh` and `reloadMe`.
+- **Active store:** id saved in `localStorage` (`vitrineia.activeStoreId`); it is not a secret. If the saved store is no longer in `/api/me`, the first one is used.
+- **Permissions:** `can()` reads the active store's `permissions` from `/api/me`. Hiding/disabling actions is a convenience; the backend is always the authority.
+- **Route guard:** `RequireAuth` in the `(dashboard)` group layout, on the client. There is no server middleware because Next cannot see the session (the refresh cookie has `Path=/api/auth` and the API's domain).
+- `redirectTo` goes through `safeRedirect()`: only relative paths within the frontend itself (blocks `//host` and absolute URLs).
 
-### Login com Google
+### Login with Google
 
-1. O botão chama `POST /api/auth/google/url` com `intent: "login"`, `redirectTo` e, se houver, `invitationToken`; o front faz `window.location.assign(url)`.
-2. O Google volta para a API (`/api/auth/google/callback`), que define o cookie de refresh (só no login) e redireciona para `/auth/callback?status=…&intent=…&reason=…&redirectTo=…`.
-3. Em `/auth/callback`, com `status=success` o front chama `refresh()` (refresh + `/api/me`) e navega para o `redirectTo` guardado (ou `/`). Com `intent=link` não há sessão nova, mas como a página recarregou o token em memória se perdeu: o mesmo refresh + `/api/me` restaura a sessão e traz `googleLinked` atualizado. Com `status=error` mostra uma mensagem por `reason` (`google_denied`, `invalid_state`, `email_not_verified`, `google_account_in_use`, `invitation_email_mismatch`, `provider_error`, `not_found`).
-4. Vincular em Configurações › Conta usa `intent: "link"` (exige Bearer); desvincular é `DELETE /api/me/google` (`last_login_method` se for o único método).
+1. The button calls `POST /api/auth/google/url` with `intent: "login"`, `redirectTo` and, if present, `invitationToken`; the frontend calls `window.location.assign(url)`.
+2. Google returns to the API (`/api/auth/google/callback`), which sets the refresh cookie (login only) and redirects to `/auth/callback?status=…&intent=…&reason=…&redirectTo=…`.
+3. At `/auth/callback`, with `status=success` the frontend calls `refresh()` (refresh + `/api/me`) and navigates to the saved `redirectTo` (or `/`). With `intent=link` there is no new session, but since the page reloaded, the in-memory token was lost: the same refresh + `/api/me` restores the session and brings the updated `googleLinked`. With `status=error` it shows a message per `reason` (`google_denied`, `invalid_state`, `email_not_verified`, `google_account_in_use`, `invitation_email_mismatch`, `provider_error`, `not_found`).
+4. Linking in Settings › Account ("Configurações › Conta") uses `intent: "link"` (requires Bearer); unlinking is `DELETE /api/me/google` (`last_login_method` if it is the only method).
 
-A API ecoa o `redirectTo` enviado em `POST /api/auth/google/url`. O front também guarda o mesmo caminho como preferência não sensível (`vitrineia.authRedirect`) antes de sair, usado só como fallback. Os dois passam por `safeRedirect()`.
+The API echoes the `redirectTo` sent to `POST /api/auth/google/url`. The frontend also saves the same path as a non-sensitive preference (`vitrineia.authRedirect`) before leaving, used only as a fallback. Both go through `safeRedirect()`.
 
-## Testes
+## Tests
 
-- **Vitest + Testing Library + jsdom**, arquivos em `__tests__/` ao lado do código.
-- O setup troca `fetch` por um mock que falha: nenhum teste faz rede real. `src/test/http.ts` tem `mockApi`, `jsonResponse`, `errorResponse`.
-- `next/navigation` é mockado globalmente (`src/test/navigation.ts`).
-- Cobertura mínima: cliente de API (refresh single-flight, retry único, parsing de erros), AuthProvider/RequireAuth, layout do painel e telas principais.
+- **Vitest + Testing Library + jsdom**, files in `__tests__/` next to the code.
+- The setup replaces `fetch` with a mock that fails: no test uses the real network. `src/test/http.ts` has `mockApi`, `jsonResponse`, `errorResponse`.
+- `next/navigation` is mocked globally (`src/test/navigation.ts`).
+- Minimum coverage: API client (single-flight refresh, single retry, error parsing), AuthProvider/RequireAuth, dashboard layout and main screens.
 
-## Ambiente e build
+## Environment and build
 
-- `NEXT_PUBLIC_API_URL` é embutida no bundle **em tempo de build** (variável pública do Next). Na imagem `prod`, passe `--build-arg NEXT_PUBLIC_API_URL=…`.
-- `next.config.ts` usa `output: "standalone"`; o alvo `prod` do Dockerfile roda `node server.js` como usuário não-root.
-- Alvo `dev`: `node:22-alpine` + corepack/pnpm, código montado em `/var/www/app`, `node_modules` em volume nomeado, `pnpm dev --hostname 0.0.0.0 --port 3000`.
-- Comandos: `pnpm dev | lint | typecheck | test | build | format` (ou `make app-*` no Docker).
+- `NEXT_PUBLIC_API_URL` is embedded in the bundle **at build time** (public Next variable). For the `prod` image, pass `--build-arg NEXT_PUBLIC_API_URL=…`.
+- `next.config.ts` uses `output: "standalone"`; the Dockerfile's `prod` target runs `node server.js` as a non-root user.
+- `dev` target: `node:22-alpine` + corepack/pnpm, code mounted at `/var/www/app`, `node_modules` in a named volume, `pnpm dev --hostname 0.0.0.0 --port 3000`.
+- Commands: `pnpm dev | lint | typecheck | test | build | format` (or `make app-*` in Docker).

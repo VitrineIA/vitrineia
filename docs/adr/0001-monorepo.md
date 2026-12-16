@@ -1,16 +1,16 @@
-# ADR 0001: Monorepo com apps/
+# ADR 0001: Monorepo with apps/
 
-- **Status:** Aceito
-- **Data:** 2026-12-12
+- **Status:** Accepted
+- **Date:** 2026-12-12
 
-## Contexto
-A v2 terá backend, frontend web e, no futuro, um app mobile. Specs, documentação e regras para agentes precisam enxergar o sistema inteiro.
+## Context
+v2 will have a backend, a web frontend and, in the future, a mobile app. Specs, documentation and agent rules need to see the whole system.
 
-## Decisão
-Um único repositório `VitrineIA/vitrineia` com `apps/core` (Symfony), `apps/app` (Next.js), `apps/mobile` (reservado para Expo) e `docs/` na raiz. Cada app mantém seu próprio gerenciador de pacotes e build. A raiz guarda Docker Compose, Makefile, CI e configuração agêntica.
+## Decision
+A single `VitrineIA/vitrineia` repository with `apps/core` (Symfony), `apps/app` (Next.js), `apps/mobile` (reserved for Expo) and `docs/` at the root. Each app keeps its own package manager and build. The root holds Docker Compose, the Makefile, CI and the agent configuration.
 
-## Consequências
-- Uma mudança que cruza back e front cabe em um único PR.
-- Agentes de código têm todo o contexto em um checkout.
-- A CI precisa de filtros por caminho para não rodar tudo em toda mudança.
-- Os repositórios antigos (`core.vitrineia.app`, `my.vitrineia.app` etc.) ficam como legado.
+## Consequences
+- A change that spans backend and frontend fits in a single PR.
+- Coding agents have the full context in one checkout.
+- CI needs path filters so it does not run everything on every change.
+- The old repositories (`core.vitrineia.app`, `my.vitrineia.app` etc.) remain as legacy.

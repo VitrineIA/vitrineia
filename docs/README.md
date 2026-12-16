@@ -1,7 +1,7 @@
-# Documentação
+# Documentation
 
-- [architecture/overview.md](architecture/overview.md): stack, monorepo e princípios
-- [architecture/backend-modules.md](architecture/backend-modules.md): monolito modular e DDD
-- [adr/](adr/): decisões de arquitetura
-- [specs/](specs/): specs de produto e técnicas
-- [infra/terraform.md](infra/terraform.md): produção com Terraform (Hostinger), post-install script, systemd, deploy, rollback e backups
+- [architecture/overview.md](architecture/overview.md): stack, monorepo and principles
+- [architecture/backend-modules.md](architecture/backend-modules.md): modular monolith and DDD
+- [adr/](adr/): architecture decisions
+- [specs/](specs/): product and technical specs
+- [infra/terraform.md](infra/terraform.md): production with Terraform (Hostinger), post-install script, systemd, deployment, rollback and backups

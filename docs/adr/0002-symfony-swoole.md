@@ -1,17 +1,17 @@
-# ADR 0002: Symfony rodando sobre Swoole
+# ADR 0002: Symfony running on Swoole
 
-- **Status:** Aceito
-- **Data:** 2026-12-12
-- **Substitui:** a decisão de FrankenPHP Worker Mode registrada no Notion em 2026-12-10
+- **Status:** Accepted
+- **Date:** 2026-12-12
+- **Supersedes:** the FrankenPHP Worker Mode decision recorded in Notion on 2026-12-10
 
-## Contexto
-Queremos o ecossistema Symfony (Security, Messenger, Doctrine) com a performance de um runtime de processo persistente, hospedado em uma VPS.
+## Context
+We want the Symfony ecosystem (Security, Messenger, Doctrine) with the performance of a persistent-process runtime, hosted on a VPS.
 
-## Decisão
-Backend em **Symfony 7.4 LTS** (suporte até 2029) com PHP 8.4, servido por Swoole por meio do componente Symfony Runtime (pacote de runtime Swoole a escolher no setup, ex. `runtime/swoole`), em container Docker.
+## Decision
+Backend in **Symfony 7.4 LTS** (supported until 2029) with PHP 8.4, served by Swoole through the Symfony Runtime component (Swoole runtime package to be chosen during setup, e.g. `runtime/swoole`), in a Docker container.
 
-## Consequências
-- O kernel fica em memória entre requisições: ganho de latência, mas risco de vazamento de estado (usuário, tenant, EntityManager). Exige disciplina com `ResetInterface` e testes de isolamento.
-- Extensão Swoole/OpenSwoole precisa estar na imagem; compatibilidade de bibliotecas com corrotinas deve ser verificada (inicialmente sem corrotinas em código de domínio).
-- Workers do Messenger continuam sendo processos separados.
-- Escolha entre Swoole e OpenSwoole e versão do pacote de runtime ficam para a spec de bootstrap do backend.
+## Consequences
+- The kernel stays in memory between requests: lower latency, but a risk of leaking state (user, tenant, EntityManager). Requires discipline with `ResetInterface` and isolation tests.
+- The Swoole/OpenSwoole extension must be in the image; library compatibility with coroutines must be checked (initially, no coroutines in domain code).
+- Messenger workers remain separate processes.
+- The choice between Swoole and OpenSwoole and the runtime package version are left to the backend bootstrap spec.

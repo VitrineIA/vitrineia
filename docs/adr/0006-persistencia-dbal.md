@@ -1,18 +1,18 @@
-# ADR 0006: Persistência com Doctrine DBAL e reconstrução por Reflector
+# ADR 0006: Persistence with Doctrine DBAL and reconstitution by Reflector
 
-- **Status:** Substituído pelo [ADR 0007](0007-persistencia-orm.md) (escrita com Doctrine ORM). Mantido como histórico.
-- **Data:** 2026-12-13
+- **Status:** Superseded by [ADR 0007](0007-persistencia-orm.md) (writes with Doctrine ORM). Kept for history.
+- **Date:** 2026-12-13
 
-## Contexto
-Seguimos o modelo DDD do projeto de referência `sahdoio/guesthub`: domínio sem framework, agregados com invariantes reais e repositórios que não vazam infraestrutura. Rodamos em Swoole (processo persistente).
+## Context
+We follow the DDD model of the reference project `sahdoio/guesthub`: framework-free domain, aggregates with real invariants and repositories that do not leak infrastructure. We run on Swoole (persistent process).
 
-## Decisão
-- Repositórios implementados com **Doctrine DBAL** (SQL explícito), sem ORM.
-- Agregados são reconstruídos a partir do banco por **Reflectors** (`ReflectionClass::newInstanceWithoutConstructor`), como no guesthub, para não disparar construtores nem eventos.
-- Tabelas com `id BIGSERIAL` para joins/índices e `uuid` (UUID v7) como identidade externa; o domínio só vê UUIDs.
-- Cada módulo é dono das suas tabelas, prefixadas (`iam_`, `store_`). Sem joins entre módulos.
-- Migrations com Doctrine Migrations, em `migrations/` (raiz do core), nomeadas por módulo.
+## Decision
+- Repositories implemented with **Doctrine DBAL** (explicit SQL), without an ORM.
+- Aggregates are reconstituted from the database by **Reflectors** (`ReflectionClass::newInstanceWithoutConstructor`), as in guesthub, so that neither constructors nor events are triggered.
+- Tables with `id BIGSERIAL` for joins/indexes and `uuid` (UUID v7) as the external identity; the domain only sees UUIDs.
+- Each module owns its tables, which are prefixed (`iam_`, `store_`). No joins between modules.
+- Migrations with Doctrine Migrations, in `migrations/` (core root), named by module.
 
-## Consequências
-- Sem identity map/EntityManager: nenhum estado de unit of work sobrevivendo entre requisições no Swoole.
-- Mais SQL escrito à mão, compensado por repositórios pequenos e testes de integração com PostgreSQL real.
+## Consequences
+- No identity map/EntityManager: no unit of work state surviving between requests on Swoole.
+- More handwritten SQL, offset by small repositories and integration tests with a real PostgreSQL.

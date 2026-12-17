@@ -1,13 +1,13 @@
 ---
 name: new-bounded-context
-description: Criar um novo bounded context (módulo) no backend apps/core seguindo o modelo DDD do projeto (inspirado no guesthub). Use ao iniciar um domínio novo como Activate, Intelligence, Club ou Billing.
+description: Create a new bounded context (module) in the apps/core backend following the project's DDD model (inspired by guesthub). Use when starting a new domain such as Activate, Intelligence, Club or Billing.
 ---
 
-# Novo bounded context
+# New bounded context
 
-Nome em PascalCase, ex.: `Activate`. Prefixo de tabela em snake_case curto, ex.: `activate_`.
+Name in PascalCase, e.g. `Activate`. Table prefix in short snake_case, e.g. `activate_`.
 
-1. Criar as pastas:
+1. Create the folders:
    ```
    apps/core/modules/<BC>/
    ├── Domain/{ValueObject,Repository,Service,Event,Exception}
@@ -15,12 +15,12 @@ Nome em PascalCase, ex.: `Activate`. Prefixo de tabela em snake_case curto, ex.:
    ├── Infrastructure/{Persistence,Integration,IntegrationEvent,Listeners,Services}
    └── Presentation/Http
    ```
-2. Registrar o módulo:
-   - `config/services.yaml`: bloco `Modules\<BC>\:` com `resource: '../modules/<BC>/'` e exclusões de `Domain/` (entidades e VOs não são services), igual aos módulos existentes.
-   - `config/routes.yaml`: importar `../modules/<BC>/Presentation/Http/` com `type: attribute`.
-   - `config/packages/doctrine.yaml`: em `orm.mappings`, um bloco `<BC>` (`type: xml`, `is_bundle: false`, `dir: '%kernel.project_dir%/modules/<BC>/Infrastructure/Persistence/Doctrine/mapping'`, `prefix: 'Modules\<BC>\Domain'`). Tipos de value object em `Infrastructure/Persistence/Doctrine/Type`, registrados em `dbal.types`.
-3. Deptrac (`apps/core/deptrac.yaml`): adicionar as camadas `<BC>Domain`, `<BC>Application`, `<BC>Infrastructure`, `<BC>Presentation` e as regras (domínio só depende de `SharedDomain`, **sem** `Framework`; as outras camadas incluem `Framework`; nada de outro BC além de `*Integration`).
-   Persistência segue o ADR 0007 e as regras "Doctrine ORM no Swoole" de `apps/core/CLAUDE.md`: repositório `Doctrine…Repository` com mapeamento XML, sem associação do ORM com outro BC, filhos sincronizados pelo repositório.
-4. Se o BC precisa de dados de outro: criar Gateway (interface) no próprio BC e adapter na Infrastructure chamando a Integration API do outro BC.
-5. Documentar o contexto em `docs/architecture/backend-modules.md` (lista de módulos) e, se houver decisão estrutural, um ADR.
-6. `make deptrac` e `make test` devem passar.
+2. Register the module:
+   - `config/services.yaml`: a `Modules\<BC>\:` block with `resource: '../modules/<BC>/'` and exclusions for `Domain/` (entities and VOs are not services), same as the existing modules.
+   - `config/routes.yaml`: import `../modules/<BC>/Presentation/Http/` with `type: attribute`.
+   - `config/packages/doctrine.yaml`: under `orm.mappings`, a `<BC>` block (`type: xml`, `is_bundle: false`, `dir: '%kernel.project_dir%/modules/<BC>/Infrastructure/Persistence/Doctrine/mapping'`, `prefix: 'Modules\<BC>\Domain'`). Value object types in `Infrastructure/Persistence/Doctrine/Type`, registered in `dbal.types`.
+3. Deptrac (`apps/core/deptrac.yaml`): add the `<BC>Domain`, `<BC>Application`, `<BC>Infrastructure`, `<BC>Presentation` layers and the rules (the domain depends only on `SharedDomain`, **without** `Framework`; the other layers include `Framework`; nothing from another BC except `*Integration`).
+   Persistence follows ADR 0007 and the "Doctrine ORM on Swoole" rules in `apps/core/CLAUDE.md`: `Doctrine…Repository` repository with XML mapping, no ORM association with another BC, children synchronized by the repository.
+4. If the BC needs data from another one: create a Gateway (interface) in the BC itself and an adapter in Infrastructure that calls the other BC's Integration API.
+5. Document the context in `docs/architecture/backend-modules.md` (module list) and, if there is a structural decision, write an ADR.
+6. `make deptrac` and `make test` must pass.

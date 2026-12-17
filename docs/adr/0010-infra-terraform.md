@@ -1,23 +1,23 @@
-# ADR 0010: Infraestrutura com Terraform e deploy pelo GitHub Actions (sem Laravel Forge)
+# ADR 0010: Infrastructure with Terraform and deployment through GitHub Actions (without Laravel Forge)
 
-- **Status:** Aceito; provedor, bootstrap e dados substituídos pelo [ADR 0011](0011-vps-hostinger.md) (Hostinger)
-- **Data:** 2026-12-13
+- **Status:** Accepted; provider, bootstrap and data superseded by [ADR 0011](0011-vps-hostinger.md) (Hostinger)
+- **Date:** 2026-12-13
 - **Spec:** #29
 
-## Contexto
-A v1 roda num droplet da DigitalOcean montado e publicado pelo Laravel Forge: o servidor foi configurado à mão no painel e o deploy chama `forge deploy`. Nada disso está versionado, então não dá para recriar o ambiente, revisar uma mudança de infraestrutura num PR nem saber o que está instalado. A v2 (Symfony + Swoole e Next.js, ADRs 0002, 0004 e 0009) ainda não tinha caminho para produção.
+## Context
+v1 runs on a DigitalOcean droplet set up and deployed by Laravel Forge: the server was configured by hand in the panel and the deployment calls `forge deploy`. None of this is versioned, so there is no way to recreate the environment, review an infrastructure change in a PR or know what is installed. v2 (Symfony + Swoole and Next.js, ADRs 0002, 0004 and 0009) did not yet have a path to production.
 
-## Decisão
-- **Provisionamento declarativo com Terraform CLI**, rodado da máquina do operador, em `infra/terraform`. Provider oficial `digitalocean/digitalocean` (a conta da v1 já é DigitalOcean). Recursos: droplet Ubuntu 24.04, volume de dados, reserved IP, cloud firewall, chave SSH, projeto e, opcionalmente, DNS.
-- **Bootstrap por cloud-init** (`infra/cloud-init`), com scripts, units systemd e configuração em `infra/host`. Tudo roda nativo, sem Docker em produção: PHP 8.4 + Swoole, Node 22, PostgreSQL 17 e Caddy (HTTPS automático) na mesma VPS.
-- **Deploy de código separado** em `.github/workflows/deploy.yml`: testa (reusa o `ci.yml`), compila os dois apps no runner, envia por SSH para o usuário `deploy` (sudo só para `vitrineia-deploy`/`vitrineia-rollback`/`vitrineia-status`) e troca releases por symlink, com migrations, health check e rollback automático. Não usa Terraform.
-- **Segredos fora do Terraform**: o token da DigitalOcean vem de `DIGITALOCEAN_TOKEN`; os segredos dos apps vão por SSH para `/etc/vitrineia/*.env` (`make infra-env`). User data e state guardam só chaves públicas e configuração.
-- **Banco na VPS, dados num volume** com `prevent_destroy`, autenticação peer pelo socket (sem senha), backup diário com `pg_dump` enviado para um bucket S3 compatível.
+## Decision
+- **Declarative provisioning with the Terraform CLI**, run from the operator's machine, in `infra/terraform`. Official `digitalocean/digitalocean` provider (the v1 account is already on DigitalOcean). Resources: Ubuntu 24.04 droplet, data volume, reserved IP, cloud firewall, SSH key, project and, optionally, DNS.
+- **Bootstrap through cloud-init** (`infra/cloud-init`), with scripts, systemd units and configuration in `infra/host`. Everything runs natively, without Docker in production: PHP 8.4 + Swoole, Node 22, PostgreSQL 17 and Caddy (automatic HTTPS) on the same VPS.
+- **Separate code deployment** in `.github/workflows/deploy.yml`: it tests (reuses `ci.yml`), builds both apps on the runner, sends them over SSH to the `deploy` user (sudo only for `vitrineia-deploy`/`vitrineia-rollback`/`vitrineia-status`) and switches releases by symlink, with migrations, health check and automatic rollback. It does not use Terraform.
+- **Secrets outside Terraform**: the DigitalOcean token comes from `DIGITALOCEAN_TOKEN`; the app secrets go over SSH to `/etc/vitrineia/*.env` (`make infra-env`). User data and state hold only public keys and configuration.
+- **Database on the VPS, data on a volume** with `prevent_destroy`, peer authentication through the socket (no password), daily backup with `pg_dump` sent to an S3-compatible bucket.
 
-## Consequências
-- O ambiente pode ser recriado do zero com `terraform apply` + um deploy, e mudanças de infraestrutura passam por PR e `terraform plan`.
-- Um único servidor: sem alta disponibilidade. Recriar a VPS leva alguns minutos de indisponibilidade; os dados ficam no volume.
-- Rollback de código não desfaz migrations: migrations precisam ser compatíveis com a release anterior (expand/contract). O deploy faz um dump antes de migrar.
-- Mudanças em `infra/host` não recriam a VPS (o Terraform ignora o `user_data` depois da criação): são aplicadas com `make infra-sync-host`.
-- O plano gratuito do GitHub não oferece revisores obrigatórios em environments de repositório privado. O deploy fica atrás da variable `DEPLOY_ENABLED`; com GitHub Team, ligar "Required reviewers" no environment `production`.
-- O ADR 0004 previa a Vercel para o front; com o site e o painel na mesma VPS, a hospedagem inicial passa a ser a VPS (Vercel continua possível no futuro).
+## Consequences
+- The environment can be recreated from scratch with `terraform apply` + one deployment, and infrastructure changes go through a PR and `terraform plan`.
+- A single server: no high availability. Recreating the VPS takes a few minutes of downtime; the data stays on the volume.
+- Code rollback does not undo migrations: migrations must be compatible with the previous release (expand/contract). The deployment takes a dump before migrating.
+- Changes in `infra/host` do not recreate the VPS (Terraform ignores `user_data` after creation): they are applied with `make infra-sync-host`.
+- GitHub's free plan does not offer required reviewers on environments in private repositories. Deployment is gated by the `DEPLOY_ENABLED` variable; with GitHub Team, turn on "Required reviewers" in the `production` environment.
+- ADR 0004 planned Vercel for the frontend; with the website and the dashboard on the same VPS, the initial hosting becomes the VPS (Vercel remains possible in the future).

@@ -1,19 +1,19 @@
-# ADR 0012: Sites Laravel na mesma VPS da VitrineIA
+# ADR 0012: Laravel sites on the same VPS as VitrineIA
 
-- **Status:** Aceito
-- **Data:** 2026-12-15
+- **Status:** Accepted
+- **Date:** 2026-12-15
 - **Spec:** #33
 
-## Contexto
-A VPS da Hostinger (ADR 0011) também serve outros sites Laravel que estavam no Forge, fora do produto VitrineIA. O Forge sai de cena, e a mesma VPS precisa servir todos, com PostgreSQL e Redis compartilhados. A lista real de sites fica no `terraform.tfvars`, fora do Git.
+## Context
+The Hostinger VPS (ADR 0011) also serves other Laravel sites that used to be on Forge, outside the VitrineIA product. Forge is being retired, and the same VPS needs to serve them all, with shared PostgreSQL and Redis. The real list of sites lives in `terraform.tfvars`, outside Git.
 
-## Decisão
-- **Uma VPS, um Caddy.** A VitrineIA continua como no ADR 0010 (Swoole + Next.js). Os sites Laravel entram pela variável `laravel_sites` do Terraform: cada um tem um bloco no Caddyfile e um pool PHP-FPM próprio, e pode ter uma fila (`vitrineia-site-queue@<site>`).
-- **Duas versões de PHP lado a lado**, pelo mesmo PPA: 8.4 com Swoole para a VitrineIA (versão travada no `composer.json` dela) e 8.5-FPM para os Laravel (que exigem `^8.5`). Cada serviço chama o binário da sua versão, sem depender do `php` padrão do sistema.
-- **Isolamento por usuário.** Cada site tem um usuário de sistema e um papel/banco PostgreSQL com o mesmo nome (peer pelo socket, sem senha), além de `.env` e `storage` próprios em `/srv/sites/<site>/shared`.
-- **Deploy por release**, como na VitrineIA. `vitrineia-site-deploy` recebe o código (`git archive`), roda composer, build do front, migrations e caches, troca o symlink e confere a resposta; se der 5xx, volta para a release anterior. `make site-deploy` publica a partir de um checkout local; o mesmo comando serve para um workflow de CI no repositório de cada site.
+## Decision
+- **One VPS, one Caddy.** VitrineIA stays as in ADR 0010 (Swoole + Next.js). The Laravel sites come in through Terraform's `laravel_sites` variable: each one has a block in the Caddyfile and its own PHP-FPM pool, and can have a queue (`vitrineia-site-queue@<site>`).
+- **Two PHP versions side by side**, from the same PPA: 8.4 with Swoole for VitrineIA (version pinned in its `composer.json`) and 8.5-FPM for the Laravel sites (which require `^8.5`). Each service calls the binary of its own version, without depending on the system default `php`.
+- **Isolation by user.** Each site has a system user and a PostgreSQL role/database with the same name (peer through the socket, no password), plus its own `.env` and `storage` in `/srv/sites/<site>/shared`.
+- **Release-based deployment**, as in VitrineIA. `vitrineia-site-deploy` receives the code (`git archive`), runs composer, the frontend build, migrations and caches, switches the symlink and checks the response; on a 5xx, it goes back to the previous release. `make site-deploy` publishes from a local checkout; the same command works for a CI workflow in each site's repository.
 
-## Consequências
-- Os processos (Swoole, Next.js, PHP-FPM, PostgreSQL) dividem 1 vCPU e 4 GB. O PHP-FPM sob demanda não ocupa memória sem tráfego. Se apertar, sobe-se o plano no hPanel.
-- Um problema no servidor derruba todos os sites; os backups precisam cobrir todos os bancos (`vitrineia-db-backup` cobre só o da VitrineIA por enquanto).
-- O build do front dos sites Laravel roda na VPS (npm). É simples e serve enquanto os builds forem pequenos; se pesar, ele vai para o CI de cada repositório.
+## Consequences
+- The processes (Swoole, Next.js, PHP-FPM, PostgreSQL) share 1 vCPU and 4 GB. On-demand PHP-FPM uses no memory without traffic. If it gets tight, upgrade the plan in hPanel.
+- A server problem takes down all sites; backups need to cover all databases (`vitrineia-db-backup` covers only VitrineIA's for now).
+- The frontend build of the Laravel sites runs on the VPS (npm). It is simple and good enough while builds are small; if it becomes heavy, it moves to each repository's CI.

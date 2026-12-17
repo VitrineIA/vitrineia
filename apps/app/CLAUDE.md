@@ -1,104 +1,104 @@
-# apps/app: regras locais para agentes
+# apps/app: local rules for agents
 
-Site público (landing, termos, privacidade) e painel do lojista em **Next.js 16 (App Router) + React 19 + TypeScript estrito + Tailwind CSS v4**, gerenciado com **pnpm**. Leia também o `CLAUDE.md` da raiz e `docs/architecture/frontend.md`.
+Public website (landing, terms, privacy) and merchant dashboard in **Next.js 16 (App Router) + React 19 + strict TypeScript + Tailwind CSS v4**, managed with **pnpm**. Also read the root `CLAUDE.md` and `docs/architecture/frontend.md`.
 
-> Next.js 16 tem mudanças em relação ao que você conhece. Na dúvida, consulte `node_modules/next/dist/docs/` antes de usar uma API.
+> Next.js 16 has changes compared to what you know. When in doubt, check `node_modules/next/dist/docs/` before using an API.
 
-## Estrutura
+## Structure
 
 ```
 src/
 ├── app/
-│   ├── layout.tsx            # raiz: fonte Inter, <Providers> (AuthProvider + Toaster)
-│   ├── globals.css           # tokens de design (CSS vars + @theme do Tailwind)
-│   ├── (site)/               # site público: landing em /, /termos, /privacidade (menu e rodapé próprios)
-│   ├── (auth)/               # páginas públicas com layout split-screen (login, cadastro...)
-│   ├── (dashboard)/          # área logada: <RequireAuth> + <DashboardShell>; visão geral em /painel
-│   └── sitemap.ts, robots.ts # SEO do site
+│   ├── layout.tsx            # root: Inter font, <Providers> (AuthProvider + Toaster)
+│   ├── globals.css           # design tokens (CSS vars + Tailwind @theme)
+│   ├── (site)/               # public website: landing at /, /termos, /privacidade (its own menu and footer)
+│   ├── (auth)/               # public pages with split-screen layout (login, sign-up...)
+│   ├── (dashboard)/          # logged-in area: <RequireAuth> + <DashboardShell>; overview at /painel
+│   └── sitemap.ts, robots.ts # website SEO
 ├── components/
-│   ├── ui/                   # primitivos no estilo shadcn/ui (Button, Input, Card, Dialog, Table...)
-│   ├── layout/               # sidebar, topbar, seletor de loja, menu do usuário, status da API
-│   ├── site/                 # menu, rodapé, seções da landing, página legal
-│   └── <feature>/            # componentes de tela (ex.: overview/)
-├── content/site/             # TODO o texto do site: landing.ts, products.ts, pricing.ts, legal.ts
+│   ├── ui/                   # shadcn/ui-style primitives (Button, Input, Card, Dialog, Table...)
+│   ├── layout/               # sidebar, topbar, store switcher, user menu, API status
+│   ├── site/                 # menu, footer, landing sections, legal page
+│   └── <feature>/            # screen components (e.g. overview/)
+├── content/site/             # ALL website copy: landing.ts, products.ts, pricing.ts, legal.ts
 ├── lib/
-│   ├── api/                  # ÚNICO ponto de acesso à API (client, erros, tipos, recursos)
+│   ├── api/                  # ONLY access point to the API (client, errors, types, resources)
 │   ├── auth/                 # AuthProvider, useAuth/usePermissions, RequireAuth
 │   ├── routes.ts             # DASHBOARD_HOME (/painel)
-│   ├── site-links.ts         # links do site e NEXT_PUBLIC_SITE_URL
-│   ├── storage.ts            # preferências não sensíveis (loja ativa)
-│   └── utils.ts              # classNames(), datas pt-BR, safeRedirect()
-└── test/                     # helpers de teste (mock de fetch, next/navigation, fixtures)
+│   ├── site-links.ts         # website links and NEXT_PUBLIC_SITE_URL
+│   ├── storage.ts            # non-sensitive preferences (active store)
+│   └── utils.ts              # classNames(), pt-BR dates, safeRedirect()
+└── test/                     # test helpers (fetch mock, next/navigation, fixtures)
 ```
 
-## Como adicionar uma página
+## How to add a page
 
-1. Crie `src/app/(dashboard)/<rota>/page.tsx` (área logada), `src/app/(auth)/<rota>/page.tsx` (autenticação) ou `src/app/(site)/<rota>/page.tsx` (site público, ver "Site público"). Nunca recrie sidebar/topbar: o layout do grupo já aplica.
-2. Deixe o `page.tsx` como Server Component fino (exporta `metadata`) e coloque a tela num Client Component em `src/components/<feature>/`.
-3. Se usar `useSearchParams`, envolva o componente em `<Suspense>` no `page.tsx`.
-4. Nova entrada de menu: `src/components/layout/nav-items.ts`. **O menu é agrupado por produto** (spec #27): tela de um produto entra no `items` dele em `PRODUCT_NAV`, com rota sob o slug do produto (`/activate/campanhas`), `metadata.title` "Tela · Produto" e `<ComingSoon product=...>`/`PageHeader eyebrow` mostrando o produto. Só o que é de todos (Visão geral, Clientes, Configurações) fica fora dos grupos. Nome, frase e ícone do produto vêm de `content/site/products.ts` e `components/product-icon.tsx`, os mesmos do site.
-5. Estados obrigatórios: carregando (`Skeleton`), vazio (`EmptyState`), erro (`Alert`), sucesso (`toast`) e **sem permissão** (`useAuth().can('perm')`).
-6. Formulários: zod no cliente + `error.details` de 422 exibidos por campo (`FormField error=`).
-7. Textos em pt-BR, tom direto, sem prometer resultado financeiro.
+1. Create `src/app/(dashboard)/<route>/page.tsx` (logged-in area), `src/app/(auth)/<route>/page.tsx` (authentication) or `src/app/(site)/<route>/page.tsx` (public website, see "Public website"). Never recreate the sidebar/topbar: the group layout already applies them.
+2. Keep `page.tsx` as a thin Server Component (exports `metadata`) and put the screen in a Client Component in `src/components/<feature>/`.
+3. If you use `useSearchParams`, wrap the component in `<Suspense>` in `page.tsx`.
+4. New menu entry: `src/components/layout/nav-items.ts`. **The menu is grouped by product** (spec #27): a product's screen goes into its `items` in `PRODUCT_NAV`, with a route under the product slug (`/activate/campanhas`), `metadata.title` as "Screen · Product" and `<ComingSoon product=...>`/`PageHeader eyebrow` showing the product. Only what belongs to all of them ("Visão geral", "Clientes", "Configurações") stays outside the groups. Product name, tagline and icon come from `content/site/products.ts` and `components/product-icon.tsx`, the same ones used by the website.
+5. Required states: loading (`Skeleton`), empty (`EmptyState`), error (`Alert`), success (`toast`) and **no permission** (`useAuth().can('perm')`).
+6. Forms: zod on the client + `error.details` from 422 responses shown per field (`FormField error=`).
+7. Copy in pt-BR, direct tone, with no promises of financial results.
 
-## Cliente de API
+## API client
 
 ```ts
 import { api } from "@/lib/api/client";
 import { isApiErrorCode } from "@/lib/api/errors";
 
-const me = await api.get<Me>("/api/me");                      // Bearer + refresh automático
-await api.post("/api/auth/login", body, { auth: false });      // rota pública: sem Bearer/refresh
+const me = await api.get<Me>("/api/me");                      // Bearer + automatic refresh
+await api.post("/api/auth/login", body, { auth: false });      // public route: no Bearer/refresh
 ```
 
-- Crie funções por recurso em `src/lib/api/<recurso>.ts`; componentes não chamam `fetch` direto.
-- Tipos em `src/lib/api/types.ts` **espelham** `docs/api/openapi.yaml`. Mudou o contrato? Atualize os tipos no mesmo PR.
-- Erros chegam como `ApiError` (`status`, `code`, `message`, `details`). Trate por `code`, nunca pela mensagem.
-- Access token **só em memória** (`tokenStore`). Proibido `localStorage`/`sessionStorage` para tokens (o ESLint bloqueia o acesso direto; use `src/lib/storage.ts` para preferências).
-- 401 `unauthenticated` dispara refresh silencioso single-flight e repete a chamada uma vez.
+- Create functions per resource in `src/lib/api/<resource>.ts`; components do not call `fetch` directly.
+- Types in `src/lib/api/types.ts` **mirror** `docs/api/openapi.yaml`. Contract changed? Update the types in the same PR.
+- Errors arrive as `ApiError` (`status`, `code`, `message`, `details`). Handle them by `code`, never by message.
+- Access token **in memory only** (`tokenStore`). `localStorage`/`sessionStorage` are forbidden for tokens (ESLint blocks direct access; use `src/lib/storage.ts` for preferences).
+- A 401 `unauthenticated` triggers a single-flight silent refresh and retries the call once.
 
 ## Design system
 
-- Dark-first. Cores **só por token**: `bg-background`, `bg-surface`, `bg-surface-raised`, `text-foreground`, `text-muted`, `border-border`, `bg-primary`/`text-primary-foreground`, `text-success`, `text-danger-text`, `bg-danger`.
-- Texto sobre laranja usa `text-primary-foreground` (escuro). Texto de erro usa `text-danger-text` (o `danger` puro não passa contraste AA em texto pequeno).
-- Foco visível em tudo que é interativo (o `:focus-visible` global já cobre; não remova `outline`).
-- Ícones: `lucide-react`. Primitivos acessíveis: `radix-ui`.
+- Dark-first. Colors **only through tokens**: `bg-background`, `bg-surface`, `bg-surface-raised`, `text-foreground`, `text-muted`, `border-border`, `bg-primary`/`text-primary-foreground`, `text-success`, `text-danger-text`, `bg-danger`.
+- Text on orange uses `text-primary-foreground` (dark). Error text uses `text-danger-text` (plain `danger` does not meet AA contrast for small text).
+- Visible focus on everything interactive (the global `:focus-visible` already covers it; do not remove `outline`).
+- Icons: `lucide-react`. Accessible primitives: `radix-ui`.
 
-## Testes
+## Tests
 
-- Vitest + Testing Library + jsdom. Arquivos `*.test.ts(x)` em `__tests__/` ao lado do código.
-- **Nenhuma chamada de rede real**: o setup substitui `fetch` por um mock que falha. Use `mockApi({ "GET /api/me": () => jsonResponse(...) })` de `src/test/http.ts`.
-- `next/navigation` é mockado globalmente; ajuste `navigation.pathname`/`searchParams`/`params` e verifique `navigation.router.replace`.
-- Para telas logadas, use `MockAuthProvider` com fixtures de `src/test/fixtures.ts`.
+- Vitest + Testing Library + jsdom. `*.test.ts(x)` files in `__tests__/` next to the code.
+- **No real network calls**: the setup replaces `fetch` with a mock that fails. Use `mockApi({ "GET /api/me": () => jsonResponse(...) })` from `src/test/http.ts`.
+- `next/navigation` is mocked globally; adjust `navigation.pathname`/`searchParams`/`params` and check `navigation.router.replace`.
+- For logged-in screens, use `MockAuthProvider` with fixtures from `src/test/fixtures.ts`.
 
-## Site público (specs #23 e #25, ADR 0009)
+## Public website (specs #23 and #25, ADR 0009)
 
-- A `/` é a landing; o painel começa em `/painel` (`DASHBOARD_HOME`). Nunca use `"/"` como destino depois de login, convite ou criação de loja: use `DASHBOARD_HOME`.
-- **Texto mora em `src/content/site/`**, não nos componentes. Mudou um preço? Só `pricing.ts`. Novo item de menu? `navigation` em `landing.ts`, com a seção de mesmo `id` na página (um teste verifica).
-- **Sem promessa de resultado:** nada de "aumente suas vendas em X%", estatística inventada ou "receita incremental" para receita atribuída. Exemplos com números são marcados como ilustrativos. O teste `content/site/__tests__/copy-rules.test.ts` barra as frases da v1.
-- **Preços** seguem o documento de produto e são de lançamento. Não publique o pacote completo enquanto ele não tiver preço.
-- **Páginas legais** (`legal.ts`) precisam de revisão jurídica antes de mudanças relevantes; atualize `lastUpdated` quando mudar o texto.
-- Páginas do site são Server Components pré-renderizados; o único Client Component é o menu (`SiteHeader`, que usa `useAuth()` para mostrar "Ir para o painel").
-- Acessibilidade: um `h1` por página, seções com `aria-labelledby`, ícones decorativos com `aria-hidden`.
-- SEO: cada página exporta `metadata` com `description` e `alternates.canonical`; página nova entra em `sitemap.ts`. Rotas do painel ficam no `disallow` do `robots.ts`.
-- Analytics, pixels e cookies de marketing exigem consentimento (LGPD) e uma spec própria.
+- `/` is the landing page; the dashboard starts at `/painel` (`DASHBOARD_HOME`). Never use `"/"` as the destination after login, invitation or store creation: use `DASHBOARD_HOME`.
+- **Copy lives in `src/content/site/`**, not in the components. A price changed? Only `pricing.ts`. New menu item? `navigation` in `landing.ts`, with the section with the same `id` on the page (a test checks this).
+- **No promises of results:** nothing like "increase your sales by X%", made-up statistics or "incremental revenue" for attributed revenue. Examples with numbers are marked as illustrative. The `content/site/__tests__/copy-rules.test.ts` test blocks the v1 phrases.
+- **Prices** follow the product document and are launch prices. Do not publish the full bundle while it has no price.
+- **Legal pages** (`legal.ts`) need legal review before significant changes; update `lastUpdated` when the text changes.
+- Website pages are prerendered Server Components; the only Client Component is the menu (`SiteHeader`, which uses `useAuth()` to show "Ir para o painel").
+- Accessibility: one `h1` per page, sections with `aria-labelledby`, decorative icons with `aria-hidden`.
+- SEO: each page exports `metadata` with `description` and `alternates.canonical`; new pages go into `sitemap.ts`. Dashboard routes go in the `disallow` of `robots.ts`.
+- Analytics, pixels and marketing cookies require consent (LGPD) and their own spec.
 
-## Telas de IAM (spec #14)
+## IAM screens (spec #14)
 
-- Públicas em `(auth)`: `/login`, `/cadastro`, `/verificar-email`, `/esqueci-senha`, `/redefinir-senha`, `/auth/callback` (Google), `/convite/[token]`.
-- Logadas: `/painel`, `/lojas/nova`, `/configuracoes/{conta,equipe,seguranca}`.
-- Mensagens por `error.code` em `src/lib/messages.ts`; rótulos (papéis, auditoria, motivos do Google) em `src/lib/labels.ts`.
-- Para testar ponta a ponta: `make go-hard` sobe a API em `http://localhost:8000` com o seed de dev (usuários `owner@` e `manager@vitrineia.test`; senha no seed do backend).
+- Public, in `(auth)`: `/login`, `/cadastro`, `/verificar-email`, `/esqueci-senha`, `/redefinir-senha`, `/auth/callback` (Google), `/convite/[token]`.
+- Logged in: `/painel`, `/lojas/nova`, `/configuracoes/{conta,equipe,seguranca}`.
+- Messages by `error.code` in `src/lib/messages.ts`; labels (roles, audit, Google reasons) in `src/lib/labels.ts`.
+- To test end to end: `make go-hard` starts the API at `http://localhost:8000` with the dev seed (users `owner@` and `manager@vitrineia.test`; password in the backend seed).
 
-## Comandos
+## Commands
 
 ```bash
-pnpm dev          # http://localhost:3000 (site) e /painel (NEXT_PUBLIC_API_URL, padrão http://localhost:8000)
-pnpm lint         # ESLint (config do Next + Prettier)
+pnpm dev          # http://localhost:3000 (website) and /painel (NEXT_PUBLIC_API_URL, default http://localhost:8000)
+pnpm lint         # ESLint (Next config + Prettier)
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest
-pnpm build        # build de produção (output standalone)
+pnpm build        # production build (standalone output)
 pnpm format       # Prettier
 ```
 
-Antes de abrir PR: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`. No Docker: `make app-lint`, `make app-test`, `make app-build`.
+Before opening a PR: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`. In Docker: `make app-lint`, `make app-test`, `make app-build`.

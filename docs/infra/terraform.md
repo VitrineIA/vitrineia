@@ -1,121 +1,121 @@
-# Infraestrutura da VitrineIA com Terraform (VPS Hostinger)
+# VitrineIA infrastructure with Terraform (Hostinger VPS)
 
-Guia para subir e operar a produção da v2 sem o Laravel Forge. As decisões estão nos ADRs [0010](../adr/0010-infra-terraform.md) (Terraform, systemd, deploy), [0011](../adr/0011-vps-hostinger.md) (Hostinger) e [0012](../adr/0012-sites-laravel-na-vps.md) (sites Laravel na mesma VPS); as specs são as issues #29, #31 e #33.
+Guide to setting up and operating v2 production without Laravel Forge. The decisions are in ADRs [0010](../adr/0010-infra-terraform.md) (Terraform, systemd, deployment), [0011](../adr/0011-vps-hostinger.md) (Hostinger) and [0012](../adr/0012-sites-laravel-na-vps.md) (Laravel sites on the same VPS); the specs are issues #29, #31 and #33.
 
-> **Pronto para provisionar ≠ provisionado.** Este repositório tem tudo para preparar a VPS, mas nada foi criado nem alterado ainda. O primeiro `terraform apply` pode **comprar uma VPS** na Hostinger e só deve ser rodado por quem responde pela conta.
+> **Ready to provision ≠ provisioned.** This repository has everything needed to prepare the VPS, but nothing has been created or changed yet. The first `terraform apply` may **buy a VPS** on Hostinger and must only be run by the account owner.
 
-## Sumário
+## Contents
 
-1. [O que vai existir](#1-o-que-vai-existir)
-2. [Terraform em 5 minutos, com os arquivos deste repo](#2-terraform-em-5-minutos-com-os-arquivos-deste-repo)
-3. [Terraform e post-install script no ciclo de vida da VPS](#3-terraform-e-post-install-script-no-ciclo-de-vida-da-vps)
-4. [O que você precisa fornecer e quanto custa](#4-o-que-você-precisa-fornecer-e-quanto-custa)
-5. [Passo a passo: da sua máquina até o primeiro deploy](#5-passo-a-passo-da-sua-máquina-até-o-primeiro-deploy)
-6. [Operação do dia a dia](#6-operação-do-dia-a-dia)
-7. [Recuperação de desastres](#7-recuperação-de-desastres)
-8. [O que foi validado e o que não foi](#8-o-que-foi-validado-e-o-que-não-foi)
+1. [What will exist](#1-what-will-exist)
+2. [Terraform in 5 minutes, with the files in this repo](#2-terraform-in-5-minutes-with-the-files-in-this-repo)
+3. [Terraform and the post-install script in the VPS lifecycle](#3-terraform-and-the-post-install-script-in-the-vps-lifecycle)
+4. [What you need to provide and what it costs](#4-what-you-need-to-provide-and-what-it-costs)
+5. [Step by step: from your machine to the first deployment](#5-step-by-step-from-your-machine-to-the-first-deployment)
+6. [Day-to-day operation](#6-day-to-day-operation)
+7. [Disaster recovery](#7-disaster-recovery)
+8. [What has and has not been validated](#8-what-has-and-has-not-been-validated)
 
 ---
 
-## 1. O que vai existir
+## 1. What will exist
 
 ```
                     Internet (80/443)
                           │
-   IP da VPS ──► VPS Hostinger, Ubuntu 24.04  (ufw + fail2ban + unattended-upgrades)
-                   ├─ Caddy :443 (Let's Encrypt automático)
+   VPS IP ─────► Hostinger VPS, Ubuntu 24.04  (ufw + fail2ban + unattended-upgrades)
+                   ├─ Caddy :443 (automatic Let's Encrypt)
                    │    ├─ vitrineia.app ─────────► 127.0.0.1:3000  vitrineia-app.service      (node server.js)
-                   │    ├─ www.vitrineia.app ─────► 301 para vitrineia.app
+                   │    ├─ www.vitrineia.app ─────► 301 to vitrineia.app
                    │    └─ api.vitrineia.app ─────► 127.0.0.1:8000  vitrineia-core.service     (php + Swoole)
                    ├─ vitrineia-messenger.service   (messenger:consume async)
-                   │    └─ <site Laravel> ────────► PHP-FPM 8.5  pool site-<nome>     (/srv/sites/<nome>)
-                   ├─ vitrineia-site-queue@<nome>    (queue:work, opcional)
-                   ├─ Redis                          (só 127.0.0.1; cache dos sites Laravel)
-                   └─ PostgreSQL 17                  (só socket local, auth peer, sem senha; um banco por site)
-                          └─ vitrineia-db-backup.timer → pg_dump diário → bucket S3 (fora da Hostinger)
+                   │    └─ <Laravel site> ────────► PHP-FPM 8.5  pool site-<name>     (/srv/sites/<name>)
+                   ├─ vitrineia-site-queue@<name>    (queue:work, optional)
+                   ├─ Redis                          (127.0.0.1 only; cache for the Laravel sites)
+                   └─ PostgreSQL 17                  (local socket only, peer auth, no password; one database per site)
+                          └─ vitrineia-db-backup.timer → daily pg_dump → S3 bucket (outside Hostinger)
 ```
 
-Os sites Laravel vêm da variável `laravel_sites` e estão descritos na seção 6, "Sites Laravel".
+The Laravel sites come from the `laravel_sites` variable and are described in section 6, "Laravel sites".
 
-O **Caddy** é o único processo exposto à internet. Ele recebe tudo nas portas 80/443, emite e renova os certificados HTTPS e encaminha pelo domínio: `api.` para o Swoole, o resto para o Next.js. O **Swoole** é o servidor de aplicação do PHP (mantém o Symfony carregado em memória); ele e o Next.js escutam só em `127.0.0.1`.
+**Caddy** is the only process exposed to the internet. It receives everything on ports 80/443, issues and renews the HTTPS certificates and routes by domain: `api.` to Swoole, the rest to Next.js. **Swoole** is the PHP application server (it keeps Symfony loaded in memory); both it and Next.js listen only on `127.0.0.1`.
 
-| Onde | O quê |
+| Where | What |
 | --- | --- |
-| `infra/terraform/` | Configuração Terraform: o que existe na conta Hostinger |
-| `infra/host/post-install.sh.tftpl` | Script que prepara a VPS (o "cloud-init" da Hostinger) |
-| `infra/host/bin/` | Scripts que ficam na VPS: `vitrineia-bootstrap`, `-deploy`, `-rollback`, `-db-backup`, `-db-restore`, `-status` |
+| `infra/terraform/` | Terraform configuration: what exists in the Hostinger account |
+| `infra/host/post-install.sh.tftpl` | Script that prepares the VPS (Hostinger's "cloud-init") |
+| `infra/host/bin/` | Scripts that live on the VPS: `vitrineia-bootstrap`, `-deploy`, `-rollback`, `-db-backup`, `-db-restore`, `-status` |
 | `infra/host/systemd/` | Units: `vitrineia-core`, `vitrineia-app`, `vitrineia-messenger`, backup (service + timer) |
 | `infra/host/caddy/`, `infra/host/config/` | Caddyfile, PHP, SSH, PostgreSQL |
-| `infra/env/*.env.example` | Modelos dos segredos (os `.env` reais ficam fora do Git) |
-| `infra/scripts/` | `catalog.sh` (consulta a API), `bootstrap.sh` (VPS importada), `push-env.sh` (segredos), `sync-host.sh` (reaplica `infra/host`) |
-| `.github/workflows/deploy.yml` | Testa, compila e publica o código (sem Terraform) |
+| `infra/env/*.env.example` | Templates for the secrets (the real `.env` files stay out of Git) |
+| `infra/scripts/` | `catalog.sh` (queries the API), `bootstrap.sh` (imported VPS), `push-env.sh` (secrets), `sync-host.sh` (reapplies `infra/host`) |
+| `.github/workflows/deploy.yml` | Tests, builds and publishes the code (without Terraform) |
 
-Os apps rodam nativos, com systemd, sem Docker em produção. Cada unit:
+The apps run natively, with systemd, without Docker in production. Each unit:
 
-- roda como `vitrineia` (usuário de sistema, sem shell e sem sudo);
-- sobe no boot (`WantedBy=multi-user.target`) e reinicia se cair (`Restart=on-failure`; o worker usa `always`, porque sai sozinho a cada hora);
-- manda stdout/stderr para o journald (`journalctl -u vitrineia-core`);
-- lê a configuração de `/etc/vitrineia/runtime.env` (gerada pelo Terraform, sem segredos) e os segredos de `/etc/vitrineia/core.env` (`root:vitrineia`, `0640`), com `EnvironmentFile=`; os segredos nunca aparecem na linha de comando nem na unit;
-- tem o sistema de arquivos só leitura, exceto o próprio diretório (`ProtectSystem=strict`, `ReadWritePaths=`).
+- runs as `vitrineia` (system user, no shell and no sudo);
+- starts at boot (`WantedBy=multi-user.target`) and restarts if it crashes (`Restart=on-failure`; the worker uses `always`, because it exits by itself every hour);
+- sends stdout/stderr to journald (`journalctl -u vitrineia-core`);
+- reads its configuration from `/etc/vitrineia/runtime.env` (generated by Terraform, no secrets) and the secrets from `/etc/vitrineia/core.env` (`root:vitrineia`, `0640`), with `EnvironmentFile=`; the secrets never appear on the command line or in the unit;
+- has a read-only file system, except for its own directory (`ProtectSystem=strict`, `ReadWritePaths=`).
 
-Não há tarefas agendadas no código hoje (nenhum `#[AsCronTask]`/Scheduler); o único timer é o de backup. Quando surgir uma, crie um par `.service` + `.timer` em `infra/host/systemd/` no mesmo modelo do backup.
+There are no scheduled tasks in the code today (no `#[AsCronTask]`/Scheduler); the only timer is the backup one. When one comes up, create a `.service` + `.timer` pair in `infra/host/systemd/` modeled on the backup.
 
-## 2. Terraform em 5 minutos, com os arquivos deste repo
+## 2. Terraform in 5 minutes, with the files in this repo
 
-### Declarativo: você descreve o destino, não o caminho
+### Declarative: you describe the destination, not the route
 
-Com o Forge (ou com um script), você dá ordens: "crie um servidor", "instale o PHP". Rodar duas vezes cria dois servidores. Com o Terraform você descreve **como a infraestrutura deve estar**, e ele descobre o que fazer para chegar lá. Em `infra/terraform/main.tf`:
+With Forge (or a script), you give orders: "create a server", "install PHP". Running it twice creates two servers. With Terraform you describe **how the infrastructure should be**, and it works out what to do to get there. In `infra/terraform/main.tf`:
 
 ```hcl
 resource "hostinger_vps" "main" {
   plan           = var.hostinger_plan   # "hostingercom-vps-kvm2-usd-1m"
-  data_center_id = var.data_center_id   # de make infra-catalog
+  data_center_id = var.data_center_id   # from make infra-catalog
   template_id    = var.template_id      # Ubuntu 24.04
   ...
 }
 ```
 
-Isso não é "compre uma VPS": é "deve existir uma VPS com estas características". Rodar de novo, sem mudar nada, não faz nada.
+This is not "buy a VPS": it is "a VPS with these characteristics must exist". Running it again, without changing anything, does nothing.
 
-### Como ele compara configuração e realidade
+### How it compares configuration and reality
 
-A cada `plan`, o Terraform:
+On each `plan`, Terraform:
 
-1. lê a **configuração** (`*.tf`);
-2. lê o **state** (`terraform.tfstate`), que é a memória dele: "o recurso `hostinger_vps.main` é a VPS de id 123456";
-3. pergunta à API da Hostinger como esses recursos **estão agora** (refresh);
-4. mostra a diferença, com um símbolo por recurso:
+1. reads the **configuration** (`*.tf`);
+2. reads the **state** (`terraform.tfstate`), which is its memory: "the resource `hostinger_vps.main` is the VPS with id 123456";
+3. asks the Hostinger API how those resources **are right now** (refresh);
+4. shows the difference, with one symbol per resource:
 
-| Símbolo | Significa | Exemplo neste repo |
+| Symbol | Meaning | Example in this repo |
 | --- | --- | --- |
-| `+` create | não existe, vai criar | primeiro `apply`: chave SSH, script e (se não importou) a VPS |
-| `~` update in-place | muda sem recriar | mudar `infra/host` atualiza o post-install script guardado na Hostinger |
-| `-/+` replace | destrói e cria outro | um registro DNS que mudou de valor |
-| `-` destroy | vai apagar | tirar um domínio com `manage_dns = true` |
+| `+` create | does not exist, will be created | first `apply`: SSH key, script and (if not imported) the VPS |
+| `~` update in-place | changes without recreating | changing `infra/host` updates the post-install script stored at Hostinger |
+| `-/+` replace | destroys and creates another | a DNS record whose value changed |
+| `-` destroy | will be deleted | removing a domain with `manage_dns = true` |
 
-**Leia o plan antes de todo apply.** Um `-` ou `-/+` em `hostinger_vps.main` não deveria aparecer nunca: o Terraform se recusa a fazê-lo (`prevent_destroy`), porque destruir a VPS cancela a assinatura e apaga o disco com o banco.
+**Read the plan before every apply.** A `-` or `-/+` on `hostinger_vps.main` should never appear: Terraform refuses to do it (`prevent_destroy`), because destroying the VPS cancels the subscription and wipes the disk with the database.
 
-### As peças
+### The pieces
 
-**Provider** (`versions.tf`): o plugin que conversa com a API de um serviço. Usamos o oficial da Hostinger, com a versão travada em `.terraform.lock.hcl` (versionado). Ele ainda é 0.1.x: suba a versão de propósito, lendo o changelog.
+**Provider** (`versions.tf`): the plugin that talks to a service's API. We use Hostinger's official one, with the version locked in `.terraform.lock.hcl` (versioned). It is still 0.1.x: upgrade the version deliberately, reading the changelog.
 
 ```hcl
 required_providers {
   hostinger = { source = "hostinger/hostinger", version = "~> 0.1.23" }
 }
-provider "hostinger" {}   # token vem de HOSTINGER_API_TOKEN
+provider "hostinger" {}   # token comes from HOSTINGER_API_TOKEN
 ```
 
-**Resources** (`main.tf`, `dns.tf`): cada bloco `resource "tipo" "nome"` é um objeto real. Um pode referenciar outro, e o Terraform deduz a ordem: a VPS usa `hostinger_vps_post_install_script.bootstrap.id`, então o script é criado antes.
+**Resources** (`main.tf`, `dns.tf`): each `resource "type" "name"` block is a real object. One can reference another, and Terraform infers the order: the VPS uses `hostinger_vps_post_install_script.bootstrap.id`, so the script is created first.
 
-| Recurso | O que é |
+| Resource | What it is |
 | --- | --- |
-| `hostinger_vps_ssh_key.operator` | Sua chave pública, cadastrada na conta |
-| `hostinger_vps_post_install_script.bootstrap` | O script que prepara a VPS |
-| `hostinger_vps.main` | A VPS (comprada ou importada) |
-| `hostinger_dns_record.a[...]` | Registros A, só com `manage_dns = true` |
+| `hostinger_vps_ssh_key.operator` | Your public key, registered in the account |
+| `hostinger_vps_post_install_script.bootstrap` | The script that prepares the VPS |
+| `hostinger_vps.main` | The VPS (bought or imported) |
+| `hostinger_dns_record.a[...]` | A records, only with `manage_dns = true` |
 
-**Variables** (`variables.tf`): os parâmetros. Têm padrão, descrição e validação. Os valores da sua conta ficam em `terraform.tfvars` (fora do Git; modelo em `terraform.tfvars.example`):
+**Variables** (`variables.tf`): the parameters. They have a default, a description and validation. The values for your account live in `terraform.tfvars` (outside Git; template in `terraform.tfvars.example`):
 
 ```hcl
 data_center_id        = 13
@@ -124,40 +124,40 @@ acme_email            = "tech@vitrineia.app"
 deploy_ssh_public_key = "ssh-ed25519 AAAA... github-actions-deploy"
 ```
 
-**Outputs** (`outputs.tf`): o que o Terraform devolve depois do apply, por exemplo o IP e os valores para configurar o GitHub (`terraform output github_deploy_variables`).
+**Outputs** (`outputs.tf`): what Terraform returns after the apply, for example the IP and the values for configuring GitHub (`terraform output github_deploy_variables`).
 
-**State** (`terraform.tfstate`): o mapa entre a configuração e os ids reais. Sem ele, o Terraform acha que nada existe e tentaria comprar tudo de novo. Veja [State](#state-onde-fica-como-proteger-e-recuperar).
+**State** (`terraform.tfstate`): the map between the configuration and the real ids. Without it, Terraform thinks nothing exists and would try to buy everything again. See [State](#state-where-it-lives-how-to-protect-and-recover-it).
 
-**Locals e templates**: `main.tf` monta o post-install script com `templatefile()`, juntando `infra/host/post-install.sh.tftpl` com os arquivos de `infra/host` (comprimidos com `base64gzip`, porque a API aceita no máximo 48 KB; hoje o script tem ~22 KB). É assim que scripts e units chegam à VPS.
+**Locals and templates**: `main.tf` builds the post-install script with `templatefile()`, combining `infra/host/post-install.sh.tftpl` with the `infra/host` files (compressed with `base64gzip`, because the API accepts at most 48 KB; today the script is ~22 KB). This is how scripts and units reach the VPS.
 
 ### init → plan → apply
 
 ```bash
-terraform -chdir=infra/terraform init     # baixa o provider (conforme o lock), prepara o state
-terraform -chdir=infra/terraform plan -out=tfplan   # calcula e mostra a diferença; não muda nada
-terraform -chdir=infra/terraform apply tfplan       # executa exatamente o plano revisado
+terraform -chdir=infra/terraform init     # downloads the provider (per the lock), prepares the state
+terraform -chdir=infra/terraform plan -out=tfplan   # computes and shows the difference; changes nothing
+terraform -chdir=infra/terraform apply tfplan       # executes exactly the reviewed plan
 ```
 
-`make infra-init`, `make infra-plan` e `make infra-apply` fazem o mesmo. Aplicar o arquivo `tfplan` (e não um `apply` solto) garante que o que roda é o que você leu.
+`make infra-init`, `make infra-plan` and `make infra-apply` do the same. Applying the `tfplan` file (rather than a bare `apply`) guarantees that what runs is what you read.
 
 ### destroy
 
-`terraform destroy` apaga tudo que está no state. Aqui ele **falha de propósito**, porque a VPS tem `prevent_destroy = true`: na Hostinger, destruir a VPS pelo Terraform cancela a assinatura e apaga o disco, com o banco.
+`terraform destroy` deletes everything in the state. Here it **fails on purpose**, because the VPS has `prevent_destroy = true`: on Hostinger, destroying the VPS through Terraform cancels the subscription and wipes the disk, including the database.
 
-- **Parar de gerenciar a VPS pelo Terraform, sem cancelar nada**: `terraform -chdir=infra/terraform state rm hostinger_vps.main`.
-- **Encerrar a VPS de verdade**: faça um backup externo, depois cancele pelo hPanel (ou remova o `prevent_destroy` num commit revisado e rode `destroy`). É uma decisão explícita, não um comando.
+- **Stop managing the VPS with Terraform, without cancelling anything**: `terraform -chdir=infra/terraform state rm hostinger_vps.main`.
+- **Actually shut down the VPS**: take an external backup, then cancel through hPanel (or remove `prevent_destroy` in a reviewed commit and run `destroy`). It is an explicit decision, not a command.
 
-### State: onde fica, como proteger e recuperar
+### State: where it lives, how to protect and recover it
 
-- **Onde**: `infra/terraform/terraform.tfstate`, na máquina de quem rodou o apply (está no `.gitignore`).
-- **O que tem**: ids, IP, nomes, chaves **públicas** e o post-install script (sem segredos, por construção: o token vem do ambiente e os segredos dos apps nunca passam pelo Terraform). Mesmo assim trate como confidencial: ele descreve a infraestrutura.
-- **Proteger**: depois de cada apply, guarde uma cópia cifrada fora do notebook (1Password, por exemplo):
+- **Where**: `infra/terraform/terraform.tfstate`, on the machine of whoever ran the apply (it is in `.gitignore`).
+- **What it contains**: ids, IP, names, **public** keys and the post-install script (no secrets, by design: the token comes from the environment and the app secrets never go through Terraform). Treat it as confidential anyway: it describes the infrastructure.
+- **Protect it**: after each apply, keep an encrypted copy off your laptop (1Password, for example):
 
   ```bash
-  cp infra/terraform/terraform.tfstate <pasta-segura-fora-do-repo>/vitrineia-tfstate-$(date +%F).json
+  cp infra/terraform/terraform.tfstate <secure-folder-outside-the-repo>/vitrineia-tfstate-$(date +%F).json
   ```
 
-- **Quando houver mais de um operador**: mova o state para um bucket S3 com bloqueio. Acrescente ao `versions.tf`:
+- **When there is more than one operator**: move the state to an S3 bucket with locking. Add to `versions.tf`:
 
   ```hcl
   backend "s3" {
@@ -168,130 +168,130 @@ terraform -chdir=infra/terraform apply tfplan       # executa exatamente o plano
   }
   ```
 
-  e rode `terraform init -migrate-state` com `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` no ambiente. Ligue o versionamento do bucket. (R2 e B2 também servem, com `endpoints` e os `skip_*` do backend.)
-- **Recuperar um state perdido**: a VPS continua existindo; reimporte-a. A chave SSH e o post-install script não têm import no provider: apague os antigos no hPanel (*VPS → Configurações → Chaves SSH* e *Post-install scripts*) e deixe o Terraform criá-los de novo.
+  and run `terraform init -migrate-state` with `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` in the environment. Turn on versioning for the bucket. (R2 and B2 also work, with `endpoints` and the backend's `skip_*` options.)
+- **Recover a lost state**: the VPS still exists; reimport it. The SSH key and the post-install script have no import in the provider: delete the old ones in hPanel (*VPS → Settings → SSH keys* and *Post-install scripts*) and let Terraform create them again.
 
   ```bash
-  make infra-catalog              # mostra o id da VPS
+  make infra-catalog              # shows the VPS id
   make infra-import VPS_ID=123456
-  make infra-plan                 # deve mostrar só a chave e o script a criar
+  make infra-plan                 # should show only the key and the script to create
   ```
 
-## 3. Terraform e post-install script no ciclo de vida da VPS
+## 3. Terraform and the post-install script in the VPS lifecycle
 
-A Hostinger não recebe cloud-init. O equivalente é o **post-install script**: um script guardado na conta que a Hostinger roda como root logo depois de instalar o sistema. Há dois caminhos, e o script é o mesmo nos dois:
+Hostinger does not accept cloud-init. The equivalent is the **post-install script**: a script stored in the account that Hostinger runs as root right after installing the system. There are two paths, and the script is the same in both:
 
-**Caminho A: VPS nova, comprada pelo Terraform**
+**Path A: new VPS, bought by Terraform**
 
 ```
- sua máquina                         Hostinger                            VPS
- ───────────                         ─────────                            ───
- terraform apply ──► API: cadastra a chave, guarda o script, COMPRA a VPS
+ your machine                        Hostinger                            VPS
+ ────────────                        ─────────                            ───
+ terraform apply ──► API: registers the key, stores the script, BUYS the VPS
                                            │
-                                           └──► instala Ubuntu e roda o post-install script
-                                                  ├─ cria admin e deploy com as chaves públicas
-                                                  ├─ grava infra/host em /usr/local/sbin, /etc/systemd, /etc/caddy...
-                                                  └─ roda vitrineia-bootstrap
-                                                       ├─ repositórios oficiais: PHP 8.4, PostgreSQL 17, Node 22, Caddy
-                                                       ├─ cria o banco vitrineia (encoding UTF8, locale C.UTF-8)
-                                                       ├─ ssh só chave e sem root, ufw, fail2ban, journald, atualizações
-                                                       └─ habilita as units (sobem quando houver release)
+                                           └──► installs Ubuntu and runs the post-install script
+                                                  ├─ creates admin and deploy with the public keys
+                                                  ├─ writes infra/host to /usr/local/sbin, /etc/systemd, /etc/caddy...
+                                                  └─ runs vitrineia-bootstrap
+                                                       ├─ official repositories: PHP 8.4, PostgreSQL 17, Node 22, Caddy
+                                                       ├─ creates the vitrineia database (encoding UTF8, locale C.UTF-8)
+                                                       ├─ key-only ssh without root, ufw, fail2ban, journald, updates
+                                                       └─ enables the units (they start once there is a release)
 ```
 
-**Caminho B: VPS que você já tem (sem compra)**
+**Path B: a VPS you already have (no purchase)**
 
 ```
- make infra-import VPS_ID=...   → o Terraform passa a conhecer a VPS (não reinstala nada)
- make infra-apply               → cadastra a chave e o script na conta
- make infra-bootstrap           → envia o mesmo script por SSH como root e roda
+ make infra-import VPS_ID=...   → Terraform now knows about the VPS (reinstalls nothing)
+ make infra-apply               → registers the key and the script in the account
+ make infra-bootstrap           → sends the same script over SSH as root and runs it
 ```
 
-Use o caminho B só numa VPS **vazia** (Ubuntu 24.04 limpo) ou numa que você aceite reconfigurar: o bootstrap instala pacotes, troca a configuração do SSH (desliga o login de root) e ativa o ufw.
+Use path B only on an **empty** VPS (clean Ubuntu 24.04) or on one you are willing to reconfigure: the bootstrap installs packages, changes the SSH configuration (disables root login) and enables ufw.
 
-Nos dois caminhos:
+In both paths:
 
-- O **Terraform** cuida do que existe na conta e de criar a VPS. Ele não entra na máquina.
-- O **post-install script** roda **uma vez** e deixa a VPS pronta. Logs: `/var/log/vitrineia-post-install.log` e `/var/log/vitrineia-bootstrap.log`.
-- O **deploy** (GitHub Actions) muda só o código, quantas vezes quiser, sem Terraform.
+- **Terraform** takes care of what exists in the account and of creating the VPS. It does not go into the machine.
+- The **post-install script** runs **once** and leaves the VPS ready. Logs: `/var/log/vitrineia-post-install.log` and `/var/log/vitrineia-bootstrap.log`.
+- The **deployment** (GitHub Actions) changes only the code, as many times as you like, without Terraform.
 
-Por isso o `main.tf` ignora mudanças em plano, data center, sistema e script da VPS: mudar um script em `infra/host` atualiza o script guardado na conta, mas não reinstala a VPS. Para levar a mudança para a VPS existente, use `make infra-sync-host`.
+That is why `main.tf` ignores changes to the VPS plan, data center, system and script: changing a script in `infra/host` updates the script stored in the account, but does not reinstall the VPS. To bring the change to the existing VPS, use `make infra-sync-host`.
 
-**O banco fica no disco da VPS.** A Hostinger não tem volume separado: reinstalar o sistema ou trocar de VPS apaga o PostgreSQL. A proteção é o backup externo diário (seção 6) e os backups da própria Hostinger. As releases do código também ficam no disco: depois de reinstalar, rode um deploy.
+**The database lives on the VPS disk.** Hostinger has no separate volume: reinstalling the system or switching VPS wipes PostgreSQL. The protection is the daily external backup (section 6) and Hostinger's own backups. The code releases are also on the disk: after reinstalling, run a deployment.
 
-## 4. O que você precisa fornecer e quanto custa
+## 4. What you need to provide and what it costs
 
-| Item | Para quê | Onde entra |
+| Item | What for | Where it goes |
 | --- | --- | --- |
-| Conta Hostinger + **token de API** (hPanel → Perfil → API) | Terraform e `make infra-catalog` | `export HOSTINGER_API_TOKEN=...` na sua máquina |
-| Método de pagamento padrão na conta | Só para comprar VPS nova (caminho A) | hPanel (ou `payment_method_id`) |
-| **Domínio** e acesso ao DNS | Registros A de `vitrineia.app`, `www` e `api` | No seu provedor de DNS (ou `manage_dns = true` se a zona estiver na Hostinger) |
-| **Sua chave SSH** pública | Usuário `admin` (sudo) | `operator_ssh_public_key_path` |
-| **Par de chaves de deploy** | GitHub Actions entrar como `deploy` | pública em `deploy_ssh_public_key`; privada no secret `DEPLOY_SSH_KEY` |
-| E-mail para o Let's Encrypt | Aviso de certificado | `acme_email` |
-| `APP_SECRET`, `JWT_SECRET` | Symfony e tokens | `infra/env/core.env` |
-| SMTP de produção | E-mails (verificação, convite, senha) | `MAILER_DSN`, `MAILER_FROM` |
-| Google OAuth de produção | Login com Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
-| Bucket S3 compatível **fora da Hostinger** + chave | Backup fora da VPS | `infra/env/backup.env` |
+| Hostinger account + **API token** (hPanel → Profile → API) | Terraform and `make infra-catalog` | `export HOSTINGER_API_TOKEN=...` on your machine |
+| Default payment method in the account | Only to buy a new VPS (path A) | hPanel (or `payment_method_id`) |
+| **Domain** and DNS access | A records for `vitrineia.app`, `www` and `api` | At your DNS provider (or `manage_dns = true` if the zone is on Hostinger) |
+| **Your public SSH key** | `admin` user (sudo) | `operator_ssh_public_key_path` |
+| **Deploy key pair** | GitHub Actions logging in as `deploy` | public in `deploy_ssh_public_key`; private in the `DEPLOY_SSH_KEY` secret |
+| Email for Let's Encrypt | Certificate notices | `acme_email` |
+| `APP_SECRET`, `JWT_SECRET` | Symfony and tokens | `infra/env/core.env` |
+| Production SMTP | Emails (verification, invitation, password) | `MAILER_DSN`, `MAILER_FROM` |
+| Production Google OAuth | Login with Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| S3-compatible bucket **outside Hostinger** + key | Off-VPS backup | `infra/env/backup.env` |
 
-**O que gera cobrança:**
+**What incurs charges:**
 
-| Recurso | Quando | Custo |
+| Resource | When | Cost |
 | --- | --- | --- |
-| VPS (padrão `hostingercom-vps-kvm2-usd-1m`: KVM 2, 2 vCPU, 8 GB, cobrança mensal) | só no caminho A (`apply` sem import) | o preço do plano; `make infra-catalog` lista os planos com preço (em centavos) e período. Planos de 12 ou 24 meses saem mais baratos por mês, mas cobram o período inteiro na compra |
-| Bucket de backup | você cria | alguns dólares por mês para poucos GB (S3, R2 ou B2) |
-| Chave SSH, post-install script, DNS da Hostinger | | grátis |
+| VPS (default `hostingercom-vps-kvm2-usd-1m`: KVM 2, 2 vCPU, 8 GB, billed monthly) | only in path A (`apply` without import) | the plan's price; `make infra-catalog` lists the plans with price (in cents) and period. 12- or 24-month plans are cheaper per month, but charge the whole period at purchase |
+| Backup bucket | you create it | a few dollars per month for a few GB (S3, R2 or B2) |
+| SSH key, post-install script, Hostinger DNS | | free |
 
-Diferente de provedores por hora, a Hostinger cobra o período do plano: **"subir para testar e apagar" não sai por centavos**. Para testar sem gasto novo, use o caminho B numa VPS que já existe, ou suba a VPS definitiva com subdomínios de teste (5.6) e só depois aponte o domínio principal.
+Unlike hourly providers, Hostinger charges for the plan period: **"spin it up to test and delete it" does not cost just cents**. To test without new spending, use path B on a VPS that already exists, or set up the definitive VPS with test subdomains (5.6) and only then point the main domain to it.
 
-## 5. Passo a passo: da sua máquina até o primeiro deploy
+## 5. Step by step: from your machine to the first deployment
 
-### 5.1 Ferramentas (macOS)
+### 5.1 Tools (macOS)
 
 ```bash
 brew install hashicorp/tap/terraform jq
 ```
 
 ```bash
-terraform version   # 1.6 ou mais novo
+terraform version   # 1.6 or newer
 ```
 
-### 5.2 Credencial da Hostinger
+### 5.2 Hostinger credential
 
-Crie um token em *hPanel → Perfil → API*. Ele fica só no ambiente do seu terminal:
+Create a token in *hPanel → Profile → API*. It lives only in your terminal's environment:
 
 ```bash
-export HOSTINGER_API_TOKEN="..."   # não grave em arquivo do repo
+export HOSTINGER_API_TOKEN="..."   # do not write it to a file in the repo
 ```
 
-Veja o que a conta oferece (só leitura, não compra nada):
+See what the account offers (read-only, buys nothing):
 
 ```bash
 make infra-catalog
 ```
 
-Anote o `data_center_id` (São Paulo, se aparecer), o `template_id` do **Ubuntu 24.04** e, se já tiver uma VPS, o id dela.
+Note the `data_center_id` (São Paulo, if listed), the `template_id` for **Ubuntu 24.04** and, if you already have a VPS, its id.
 
-### 5.3 Chaves SSH
+### 5.3 SSH keys
 
-A sua (se ainda não tiver):
+Yours (if you do not have one yet):
 
 ```bash
-ssh-keygen -t ed25519 -C "seu-email" -f ~/.ssh/id_ed25519
+ssh-keygen -t ed25519 -C "your-email" -f ~/.ssh/id_ed25519
 ```
 
-A do deploy, exclusiva do GitHub Actions:
+The deploy one, exclusive to GitHub Actions:
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C github-actions-deploy -f ~/.ssh/vitrineia_deploy
 ```
 
-### 5.4 Variáveis
+### 5.4 Variables
 
 ```bash
 cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
 ```
 
-Preencha `data_center_id`, `template_id`, `acme_email` e `deploy_ssh_public_key` (conteúdo de `~/.ssh/vitrineia_deploy.pub`). Revise plano e domínios. Numa VPS importada, use o data center e o sistema **dela**.
+Fill in `data_center_id`, `template_id`, `acme_email` and `deploy_ssh_public_key` (contents of `~/.ssh/vitrineia_deploy.pub`). Review the plan and domains. On an imported VPS, use **its** data center and system.
 
 ### 5.5 init, (import), plan, apply
 
@@ -303,7 +303,7 @@ make infra-init
 make infra-check
 ```
 
-Só no caminho B (VPS existente), antes do primeiro plan:
+Only in path B (existing VPS), before the first plan:
 
 ```bash
 make infra-import VPS_ID=123456
@@ -313,12 +313,12 @@ make infra-import VPS_ID=123456
 make infra-plan
 ```
 
-O que esperar no primeiro plan:
+What to expect in the first plan:
 
-- **Caminho A**: `Plan: 3 to add, 0 to change, 0 to destroy`: `hostinger_vps_ssh_key.operator`, `hostinger_vps_post_install_script.bootstrap` e `hostinger_vps.main` (**esta é a compra**). Com `manage_dns = true`, mais um `hostinger_dns_record.a[...]` por domínio.
-- **Caminho B**: `Plan: 2 to add, 0 to change, 0 to destroy`: só a chave e o script. A VPS não aparece (já está no state e nada nela muda).
+- **Path A**: `Plan: 3 to add, 0 to change, 0 to destroy`: `hostinger_vps_ssh_key.operator`, `hostinger_vps_post_install_script.bootstrap` and `hostinger_vps.main` (**this is the purchase**). With `manage_dns = true`, one more `hostinger_dns_record.a[...]` per domain.
+- **Path B**: `Plan: 2 to add, 0 to change, 0 to destroy`: only the key and the script. The VPS does not appear (it is already in the state and nothing about it changes).
 
-Nenhum `-` nem `-/+`. Estando certo:
+No `-` or `-/+`. If everything is right:
 
 ```bash
 make infra-apply
@@ -330,29 +330,29 @@ make infra-output
 
 ### 5.6 DNS
 
-Crie (ou altere) os registros A de `vitrineia.app`, `www.vitrineia.app` e `api.vitrineia.app` para o `server_ip` (TTL 300). Hoje `vitrineia.app` serve a v1: trocar o registro é o corte de produção. Para validar antes, use subdomínios de teste no tfvars (`frontend_domain = "beta.vitrineia.app"`, `frontend_redirect_domains = []`, `api_domain = "api-beta.vitrineia.app"`) e, quando estiver tudo certo, troque para os definitivos (seção 6, "Mudanças de infraestrutura").
+Create (or change) the A records for `vitrineia.app`, `www.vitrineia.app` and `api.vitrineia.app` to the `server_ip` (TTL 300). Today `vitrineia.app` serves v1: changing the record is the production cutover. To validate first, use test subdomains in tfvars (`frontend_domain = "beta.vitrineia.app"`, `frontend_redirect_domains = []`, `api_domain = "api-beta.vitrineia.app"`) and, once everything is right, switch to the definitive ones (section 6, "Infrastructure changes").
 
-O Caddy só consegue o certificado depois que o DNS aponta para a VPS; até lá ele tenta de novo sozinho.
+Caddy can only obtain the certificate after DNS points to the VPS; until then it keeps retrying on its own.
 
-### 5.7 Esperar o bootstrap
+### 5.7 Wait for the bootstrap
 
-**Caminho A**: a Hostinger roda o script sozinha depois da instalação. Leva de 5 a 15 minutos. Confira:
+**Path A**: Hostinger runs the script by itself after installation. It takes 5 to 15 minutes. Check:
 
 ```bash
 ssh admin@$(terraform -chdir=infra/terraform output -raw server_ip) 'tail -n 3 /var/log/vitrineia-post-install.log'
 ```
 
-**Caminho B**: rode o script pela sua máquina (entra como root, com a chave que você já usa nessa VPS):
+**Path B**: run the script from your machine (it logs in as root, with the key you already use on that VPS):
 
 ```bash
 make infra-bootstrap
 ```
 
-Se a VPS não aceita root por SSH, use um usuário com sudo: `BOOTSTRAP_USER=ubuntu make infra-bootstrap`.
+If the VPS does not accept root over SSH, use a user with sudo: `BOOTSTRAP_USER=ubuntu make infra-bootstrap`.
 
-Nos dois casos, "vitrineia post-install concluído" no fim do log indica sucesso. A partir daí o acesso é `ssh admin@<ip>`; o root não entra mais por SSH.
+In both cases, "vitrineia post-install concluído" at the end of the log indicates success. From then on, access is `ssh admin@<ip>`; root can no longer log in over SSH.
 
-### 5.8 Segredos dos apps
+### 5.8 App secrets
 
 ```bash
 cp infra/env/core.env.example infra/env/core.env
@@ -362,15 +362,15 @@ cp infra/env/core.env.example infra/env/core.env
 cp infra/env/backup.env.example infra/env/backup.env
 ```
 
-Preencha os dois (gere segredos com `openssl rand -hex 32`) e envie:
+Fill in both (generate secrets with `openssl rand -hex 32`) and send them:
 
 ```bash
 make infra-env
 ```
 
-Eles vão por SSH para `/etc/vitrineia/core.env` (`root:vitrineia 0640`) e `/etc/vitrineia/backup.env` (`root 0600`). Não passam pelo Terraform, pelo post-install script, pelo GitHub nem pelo Git.
+They go over SSH to `/etc/vitrineia/core.env` (`root:vitrineia 0640`) and `/etc/vitrineia/backup.env` (`root 0600`). They do not go through Terraform, the post-install script, GitHub or Git.
 
-### 5.9 GitHub: environment, variables e secrets
+### 5.9 GitHub: environment, variables and secrets
 
 ```bash
 gh api -X PUT repos/VitrineIA/vitrineia/environments/production
@@ -404,21 +404,21 @@ gh variable set PUBLIC_HEALTH_URL --env production --body https://api.vitrineia.
 gh secret set DEPLOY_SSH_KEY --env production < ~/.ssh/vitrineia_deploy
 ```
 
-Chave do host (confira que o IP é o da VPS certa; é a primeira conexão):
+Host key (check that the IP belongs to the right VPS; this is the first connection):
 
 ```bash
 ssh-keyscan -t ed25519 "$IP" | gh secret set DEPLOY_KNOWN_HOSTS --env production
 ```
 
-Por último, ligue o deploy (variable do **repositório**, não do environment, porque o job de testes a lê):
+Finally, turn on deployment (a **repository** variable, not an environment one, because the test job reads it):
 
 ```bash
 gh variable set DEPLOY_ENABLED --body true
 ```
 
-Enquanto `DEPLOY_ENABLED` não for `true`, merges na `main` não mudam produção.
+As long as `DEPLOY_ENABLED` is not `true`, merges into `main` do not change production.
 
-### 5.10 Primeiro deploy
+### 5.10 First deployment
 
 ```bash
 gh workflow run deploy.yml --ref main -f action=deploy
@@ -428,19 +428,19 @@ gh workflow run deploy.yml --ref main -f action=deploy
 gh run watch
 ```
 
-O workflow roda os testes dos dois apps, compila a API (`composer --no-dev`) e o Next.js (`standalone`), envia os pacotes, e na VPS o `vitrineia-deploy` extrai a release, aquece o cache, faz um dump do banco, roda as migrations, troca os symlinks, reinicia os serviços e confere `/health`. No fim o job testa as URLs públicas.
+The workflow runs the tests for both apps, builds the API (`composer --no-dev`) and Next.js (`standalone`), sends the packages, and on the VPS `vitrineia-deploy` extracts the release, warms up the cache, takes a database dump, runs the migrations, switches the symlinks, restarts the services and checks `/health`. At the end the job tests the public URLs.
 
-Depois disso, cada push na `main` publica sozinho (depois dos testes).
+After that, every push to `main` deploys by itself (after the tests).
 
-## 6. Operação do dia a dia
+## 6. Day-to-day operation
 
-### Conferir
+### Checking
 
 ```bash
 make infra-status
 ```
 
-Mostra release no ar, estado das units, `/health`, últimos backups, timer e disco. Na VPS (`make infra-ssh`):
+Shows the live release, the state of the units, `/health`, latest backups, timer and disk. On the VPS (`make infra-ssh`):
 
 ```bash
 systemctl status vitrineia-core vitrineia-app vitrineia-messenger caddy postgresql@17-main
@@ -468,17 +468,17 @@ journalctl -u caddy -n 100
 journalctl -u vitrineia-db-backup -n 50
 ```
 
-O deploy fica no log do GitHub Actions e em `/srv/vitrineia/deploys.log`.
+The deployment is in the GitHub Actions log and in `/srv/vitrineia/deploys.log`.
 
 ### Rollback
 
-O deploy já volta sozinho se o health check falhar. Para voltar à mão para a release anterior (ela continua na VPS; são mantidas as 5 últimas):
+The deployment already rolls back by itself if the health check fails. To go back manually to the previous release (it is still on the VPS; the last 5 are kept):
 
 ```bash
 gh workflow run deploy.yml --ref main -f action=rollback
 ```
 
-ou, na VPS:
+or, on the VPS:
 
 ```bash
 sudo vitrineia-rollback --list
@@ -488,18 +488,18 @@ sudo vitrineia-rollback --list
 sudo vitrineia-rollback
 ```
 
-Para uma release específica, `sudo vitrineia-rollback 20261213T120000Z-abcdef123456` (ou `-f release_id=...` no workflow). Para republicar um commit que já não está na VPS, crie uma tag nele e rode o workflow a partir dela (`gh workflow run deploy.yml --ref <tag> -f action=deploy`).
+For a specific release, `sudo vitrineia-rollback 20261213T120000Z-abcdef123456` (or `-f release_id=...` in the workflow). To redeploy a commit that is no longer on the VPS, create a tag on it and run the workflow from that tag (`gh workflow run deploy.yml --ref <tag> -f action=deploy`).
 
-**Rollback não desfaz migrations.** Escreva migrations compatíveis com a versão anterior (adicionar coluna nula, nunca renomear/remover na mesma release que muda o código). Se uma migration quebrar a release anterior, restaure o dump `pre-deploy-<release>` (abaixo).
+**Rollback does not undo migrations.** Write migrations that are compatible with the previous version (add a nullable column, never rename/remove in the same release that changes the code). If a migration breaks the previous release, restore the `pre-deploy-<release>` dump (below).
 
-### Backups e restauração
+### Backups and restore
 
-Sem volume separado, **o backup externo é o que protege os dados**. Configure o `backup.env` antes de abrir para usuários e teste a restauração.
+Without a separate volume, **the external backup is what protects the data**. Configure `backup.env` before opening to users, and test the restore.
 
-- Diário às 03:30 (`backup_on_calendar`), `pg_dump -Fc` em `/var/backups/vitrineia` (7 dias) e cópia para `BACKUP_REMOTE`. Use um bucket fora da Hostinger e configure a retenção nele (regra de ciclo de vida, por exemplo 30 dias).
-- Antes de cada deploy: `vitrineia-pre-deploy-<release>.dump` (14 dias, só local).
-- Sem `backup.env`, a unit de backup falha de propósito (aparece em `systemctl --failed`).
-- A Hostinger também faz backups da VPS inteira (veja a frequência do seu plano no hPanel). Eles ajudam a recuperar a máquina, mas ficam na mesma conta: não substituem o bucket.
+- Daily at 03:30 (`backup_on_calendar`), `pg_dump -Fc` to `/var/backups/vitrineia` (7 days) and a copy to `BACKUP_REMOTE`. Use a bucket outside Hostinger and configure retention there (lifecycle rule, for example 30 days).
+- Before each deployment: `vitrineia-pre-deploy-<release>.dump` (14 days, local only).
+- Without `backup.env`, the backup unit fails on purpose (it shows up in `systemctl --failed`).
+- Hostinger also backs up the entire VPS (check your plan's frequency in hPanel). Those backups help recover the machine, but they are in the same account: they do not replace the bucket.
 
 ```bash
 sudo vitrineia-db-backup
@@ -513,11 +513,11 @@ sudo vitrineia-db-restore --list-remote
 sudo vitrineia-db-restore --remote vitrineia-20261213T063000Z.dump
 ```
 
-ou de um arquivo local: `sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-pre-deploy-<release>.dump`. A restauração pede confirmação, faz um dump de segurança, para a API e o worker e sobe tudo de volta no fim.
+or from a local file: `sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-pre-deploy-<release>.dump`. The restore asks for confirmation, takes a safety dump, stops the API and the worker, and brings everything back up at the end.
 
-### Sites Laravel
+### Laravel sites
 
-Cada entrada de `laravel_sites` no tfvars vira um site servido pelo mesmo Caddy, com PHP-FPM 8.5 (a VitrineIA usa PHP 8.4 + Swoole; os dois convivem):
+Each entry in `laravel_sites` in tfvars becomes a site served by the same Caddy, with PHP-FPM 8.5 (VitrineIA uses PHP 8.4 + Swoole; the two coexist):
 
 ```hcl
 laravel_sites = {
@@ -526,21 +526,21 @@ laravel_sites = {
 }
 ```
 
-| O quê | Onde |
+| What | Where |
 | --- | --- |
-| Usuário de sistema e papel/banco PostgreSQL | `meusite` (peer pelo socket, sem senha) |
-| Código | `/srv/sites/meusite/releases/<id>`, com `current` apontando para a release no ar |
-| `.env` e `storage` | `/srv/sites/meusite/shared` (o `.env` é `root:meusite 0640`) |
-| Pool PHP-FPM | `/etc/php/8.5/fpm/pool.d/site-meusite.conf`, socket `/run/php/site-meusite.sock` |
-| Fila (se `queue_worker = true`) | `vitrineia-site-queue@meusite` (`journalctl -u vitrineia-site-queue@meusite`) |
+| System user and PostgreSQL role/database | `meusite` (peer through the socket, no password) |
+| Code | `/srv/sites/meusite/releases/<id>`, with `current` pointing to the live release |
+| `.env` and `storage` | `/srv/sites/meusite/shared` (the `.env` is `root:meusite 0640`) |
+| PHP-FPM pool | `/etc/php/8.5/fpm/pool.d/site-meusite.conf`, socket `/run/php/site-meusite.sock` |
+| Queue (if `queue_worker = true`) | `vitrineia-site-queue@meusite` (`journalctl -u vitrineia-site-queue@meusite`) |
 
-Publicar a partir do checkout local do site (empacota o `origin/main`, não o que estiver sem commit):
+Deploy from the site's local checkout (it packages `origin/main`, not uncommitted changes):
 
 ```bash
 make site-deploy SITE=meusite REPO=../meusite
 ```
 
-O primeiro deploy cria o `.env` a partir do `.env.example` do repositório, já apontando para o PostgreSQL local e o Redis, com um `APP_KEY` novo. Para mudar variáveis (SMTP, por exemplo), edite o `.env` na VPS e rode `php8.5 artisan optimize` como o usuário do site:
+The first deployment creates the `.env` from the repository's `.env.example`, already pointing to the local PostgreSQL and Redis, with a new `APP_KEY`. To change variables (SMTP, for example), edit the `.env` on the VPS and run `php8.5 artisan optimize` as the site's user:
 
 ```bash
 sudo -e /srv/sites/meusite/shared/.env
@@ -550,45 +550,45 @@ sudo -e /srv/sites/meusite/shared/.env
 cd /srv/sites/meusite/current && sudo -u meusite php8.5 artisan optimize
 ```
 
-Site novo: acrescente em `laravel_sites`, `make infra-plan` / `make infra-apply`, `make infra-sync-host` (cria usuário, banco e pool) e aponte o DNS para o `server_ip`.
+New site: add it to `laravel_sites`, run `make infra-plan` / `make infra-apply`, then `make infra-sync-host` (creates user, database and pool) and point DNS to the `server_ip`.
 
-### Mudanças de infraestrutura
+### Infrastructure changes
 
-| Quero... | Como |
+| I want to... | How |
 | --- | --- |
-| VPS maior | Upgrade de plano pelo hPanel (o disco e os dados ficam). O Terraform ignora o `plan` de uma VPS existente. |
-| Mudar domínio, portas, workers do Swoole | tfvars → `make infra-plan` / `make infra-apply` (atualiza só o script guardado e o DNS, se gerenciado) → `make infra-sync-host` → reiniciar os apps |
-| Mudar um script ou unit de `infra/host` | PR → merge → `make infra-apply` (atualiza o script guardado) → `make infra-sync-host` |
-| Testar o bootstrap do zero | Numa VPS descartável (caminho B), ou num container Ubuntu 24.04 com systemd, como foi feito na validação (seção 8). |
-| Subir a versão do provider | Mude `version` em `versions.tf`, `terraform init -upgrade`, leia o plan. |
+| Get a bigger VPS | Upgrade the plan through hPanel (the disk and data stay). Terraform ignores the `plan` of an existing VPS. |
+| Change domain, ports, Swoole workers | tfvars → `make infra-plan` / `make infra-apply` (updates only the stored script and DNS, if managed) → `make infra-sync-host` → restart the apps |
+| Change a script or unit in `infra/host` | PR → merge → `make infra-apply` (updates the stored script) → `make infra-sync-host` |
+| Test the bootstrap from scratch | On a disposable VPS (path B), or in an Ubuntu 24.04 container with systemd, as was done in validation (section 8). |
+| Upgrade the provider version | Change `version` in `versions.tf`, `terraform init -upgrade`, read the plan. |
 
-## 7. Recuperação de desastres
+## 7. Disaster recovery
 
-| Situação | O que fazer |
+| Situation | What to do |
 | --- | --- |
-| App caiu | O systemd reinicia. Se não voltar: `journalctl -u vitrineia-core -n 200`, `sudo vitrineia-rollback`. |
-| Deploy ruim | Rollback (seção 6). Se o banco foi afetado: `vitrineia-db-restore` do `pre-deploy-<release>`. |
-| VPS corrompida, mas acessível ao painel | Restaure um backup da Hostinger pelo hPanel. Ou reinstale: *hPanel → VPS → Sistema operacional → Ubuntu 24.04*, escolhendo o post-install script `vitrineia-production-bootstrap` (**apaga o disco**). Depois `make infra-env`, atualize `DEPLOY_KNOWN_HOSTS` (chave nova do host), rode o deploy (as migrations criam o schema) e `sudo vitrineia-db-restore --remote <último dump>`. |
-| VPS perdida de vez | Compre outra (`terraform state rm hostinger_vps.main` e depois `make infra-plan` / `make infra-apply`), atualize o DNS para o IP novo e siga a linha acima a partir do `make infra-env`. |
-| Perdi o state | Reimporte (seção 2, "State"). |
-| Perdi o acesso SSH | Terminal no navegador do hPanel (*VPS → Terminal*); acrescente sua chave nova em `/home/admin/.ssh/authorized_keys`. |
-| Token vazou | Revogue no hPanel e gere outro; nada no repositório guarda o token. |
+| App crashed | systemd restarts it. If it does not come back: `journalctl -u vitrineia-core -n 200`, `sudo vitrineia-rollback`. |
+| Bad deployment | Rollback (section 6). If the database was affected: `vitrineia-db-restore` of the `pre-deploy-<release>`. |
+| VPS corrupted, but accessible in the panel | Restore a Hostinger backup through hPanel. Or reinstall: *hPanel → VPS → Operating system → Ubuntu 24.04*, choosing the `vitrineia-production-bootstrap` post-install script (**wipes the disk**). Then `make infra-env`, update `DEPLOY_KNOWN_HOSTS` (new host key), run the deployment (the migrations create the schema) and `sudo vitrineia-db-restore --remote <latest dump>`. |
+| VPS lost for good | Buy another (`terraform state rm hostinger_vps.main` and then `make infra-plan` / `make infra-apply`), update DNS to the new IP and follow the row above starting from `make infra-env`. |
+| Lost the state | Reimport (section 2, "State"). |
+| Lost SSH access | hPanel browser terminal (*VPS → Terminal*); add your new key to `/home/admin/.ssh/authorized_keys`. |
+| Token leaked | Revoke it in hPanel and generate another; nothing in the repository stores the token. |
 
-## 8. O que foi validado e o que não foi
+## 8. What has and has not been validated
 
-Validado (sem conta da Hostinger):
+Validated (without a Hostinger account):
 
-- `terraform fmt -check`, `terraform init` e `terraform validate` (Terraform 1.17, provider `hostinger` 0.1.23, a versão publicada; o schema dos recursos foi conferido com `terraform providers schema`).
-- `terraform plan` com valores de teste e token falso: `Plan: 3 to add, 0 to change, 0 to destroy`, só criações. O plan não consulta a API para criar recursos, então confirma a configuração, não a conta (planos, data centers e templates disponíveis).
-- Post-install script renderizado: ~22 KB (limite da API: 48 KB), `bash -n` e `shellcheck` limpos.
-- Em container Ubuntu 24.04 com systemd, rodando **o script gerado como a Hostinger roda** (`/post_install`, como root): usuários `admin`/`deploy` com chaves, fuso, PHP 8.4 + Swoole, Node 22, Caddy, PostgreSQL 17 (UTF8, C.UTF-8), ufw, SSH sem root e sem senha. Depois, um deploy com os artefatos reais dos dois apps (`/health` com `"runtime":"swoole"`, Next.js 200), sudo restrito do `deploy`, backup local em `/var/backups/vitrineia` e uma segunda rodada do bootstrap sem perder nada.
-- Validações anteriores que continuam valendo (ADR 0010): units, sudoers, sshd, Caddyfile, `EnvironmentFile`, rollback automático e manual, restauração de backup.
-- CI (`ci.yml`, job `Infra`) repete as validações estáticas a cada PR que mexe em `infra/`, inclusive o limite de 48 KB.
+- `terraform fmt -check`, `terraform init` and `terraform validate` (Terraform 1.17, provider `hostinger` 0.1.23, the published version; the resource schema was checked with `terraform providers schema`).
+- `terraform plan` with test values and a fake token: `Plan: 3 to add, 0 to change, 0 to destroy`, creations only. The plan does not query the API to create resources, so it confirms the configuration, not the account (available plans, data centers and templates).
+- Rendered post-install script: ~22 KB (API limit: 48 KB), `bash -n` and `shellcheck` clean.
+- In an Ubuntu 24.04 container with systemd, running **the generated script the way Hostinger runs it** (`/post_install`, as root): `admin`/`deploy` users with keys, time zone, PHP 8.4 + Swoole, Node 22, Caddy, PostgreSQL 17 (UTF8, C.UTF-8), ufw, SSH without root and without passwords. Then, a deployment with the real artifacts of both apps (`/health` with `"runtime":"swoole"`, Next.js 200), restricted sudo for `deploy`, local backup in `/var/backups/vitrineia` and a second bootstrap run without losing anything.
+- Earlier validations that still hold (ADR 0010): units, sudoers, sshd, Caddyfile, `EnvironmentFile`, automatic and manual rollback, backup restore.
+- CI (`ci.yml`, `Infra` job) repeats the static validations on every PR that touches `infra/`, including the 48 KB limit.
 
-**Não validado** (exige conta e autorização):
+**Not validated** (requires an account and authorization):
 
-- `terraform plan`/`apply` contra a conta real, a compra da VPS e o `terraform import` de uma VPS existente.
-- O post-install script rodando numa VPS real da Hostinger (imagem Ubuntu 24.04 deles) e o `make infra-bootstrap` por SSH.
-- `make infra-catalog` contra a API real (formato das respostas conferido só pela documentação).
-- Emissão de certificado pelo Let's Encrypt (exige DNS apontando para a VPS).
-- O workflow `deploy.yml` contra uma VPS real e o envio do backup para o bucket (`rclone`).
+- `terraform plan`/`apply` against the real account, the VPS purchase and the `terraform import` of an existing VPS.
+- The post-install script running on a real Hostinger VPS (their Ubuntu 24.04 image) and `make infra-bootstrap` over SSH.
+- `make infra-catalog` against the real API (response format checked only against the documentation).
+- Certificate issuance by Let's Encrypt (requires DNS pointing to the VPS).
+- The `deploy.yml` workflow against a real VPS and sending the backup to the bucket (`rclone`).

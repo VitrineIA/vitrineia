@@ -1,16 +1,16 @@
-# ADR 0004: Frontend web em Next.js com React
+# ADR 0004: Web frontend in Next.js with React
 
-- **Status:** Aceito
-- **Data:** 2026-12-12
-- **Confirma:** a decisão de Next.js registrada no Notion em 2026-12-10
+- **Status:** Accepted
+- **Date:** 2026-12-12
+- **Confirms:** the Next.js decision recorded in Notion on 2026-12-10
 
-## Contexto
-O frontend inclui o painel do lojista e, depois, portais públicos (ex.: Club em `<loja>.club.vitrineia.app`) que se beneficiam de SSR.
+## Context
+The frontend includes the merchant dashboard and, later, public portals (e.g. Club at `<store>.club.vitrineia.app`) that benefit from SSR.
 
-## Decisão
-`apps/app` em Next.js (React, TypeScript), consumindo a API do `apps/core`. Hospedagem inicial na Vercel; alternativas econômicas (Node na VPS, Coolify ou Cloudflare com OpenNext) seguem a recomendação do documento de produto. Atualização: o [ADR 0010](0010-infra-terraform.md) leva o front para a mesma VPS da API.
+## Decision
+`apps/app` in Next.js (React, TypeScript), consuming the `apps/core` API. Initially hosted on Vercel; cost-effective alternatives (Node on the VPS, Coolify or Cloudflare with OpenNext) follow the recommendation in the product document. Update: [ADR 0010](0010-infra-terraform.md) moves the frontend to the same VPS as the API.
 
-## Consequências
-- O app mobile futuro (Expo/React Native) compartilha a linguagem e o ecossistema React com o web: hooks, cliente de API e tipos podem virar pacotes compartilhados no monorepo, se fizer sentido.
-- Contratos de API tipados (ex.: tipos gerados a partir de OpenAPI) servem web e mobile.
-- Design system com os tokens da landing atual (dark-first, roxo e laranja).
+## Consequences
+- The future mobile app (Expo/React Native) shares the language and the React ecosystem with the web: hooks, API client and types can become shared packages in the monorepo, if it makes sense.
+- Typed API contracts (e.g. types generated from OpenAPI) serve web and mobile.
+- Design system with the tokens of the current landing page (dark-first, purple and orange).

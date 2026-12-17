@@ -1,3 +1,3 @@
 # apps/mobile
 
-Reservado para um futuro app mobile em **Expo (React Native)**. Nada é construído aqui sem uma spec aprovada.
+Reserved for a future mobile app built with **Expo (React Native)**. Nothing is built here without an approved spec.

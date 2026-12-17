@@ -1,8 +1,18 @@
 # Gerado pelo Terraform (infra/host/caddy/Caddyfile.tftpl).
 # O Caddy emite e renova os certificados (Let's Encrypt) sozinho, assim que o DNS
-# dos domínios apontar para esta VPS. Os apps escutam só em 127.0.0.1.
+# dos domínios apontar para esta VPS. Os apps escutam só em 127.0.0.1 e recebem o IP
+# do visitante ({client_ip}) em X-Forwarded-For (Swoole, Next.js) ou REMOTE_ADDR (PHP-FPM).
 {
 	email ${acme_email}
+%{ if length(trusted_proxies) > 0 ~}
+
+	# Os domínios passam pelo Cloudflare: o IP do visitante vem em CF-Connecting-IP. O cabeçalho
+	# só é lido quando a conexão vem dessas faixas (as mesmas liberadas no ufw).
+	servers {
+		trusted_proxies static ${join(" ", trusted_proxies)}
+		client_ip_headers CF-Connecting-IP
+	}
+%{ endif ~}
 }
 
 (security_headers) {
@@ -18,7 +28,9 @@
 ${frontend_domain} {
 	encode zstd gzip
 	import security_headers
-	reverse_proxy 127.0.0.1:${app_port}
+	reverse_proxy 127.0.0.1:${app_port} {
+		header_up X-Forwarded-For {client_ip}
+	}
 	log
 }
 %{ for domain in frontend_redirect_domains ~}
@@ -32,7 +44,9 @@ ${domain} {
 ${api_domain} {
 	encode zstd gzip
 	import security_headers
-	reverse_proxy 127.0.0.1:${core_port}
+	reverse_proxy 127.0.0.1:${core_port} {
+		header_up X-Forwarded-For {client_ip}
+	}
 	log
 }
 %{ for name, site in laravel_sites ~}
@@ -42,7 +56,9 @@ ${site.domain} {
 	encode zstd gzip
 	import security_headers
 	root * /srv/sites/${name}/current/public
-	php_fastcgi unix//run/php/site-${name}.sock
+	php_fastcgi unix//run/php/site-${name}.sock {
+		env REMOTE_ADDR {client_ip}
+	}
 	file_server
 	log
 }

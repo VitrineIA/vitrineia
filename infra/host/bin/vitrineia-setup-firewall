@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Regras do ufw a partir de /etc/vitrineia/firewall.env (gerado pelo Terraform):
+#   SSH_ALLOWED_CIDRS   origens liberadas na porta 22
+#   HTTP_ALLOWED_CIDRS  origens liberadas em 80/tcp, 443/tcp e 443/udp (padrão: faixas do Cloudflare)
+# Chamado pelo vitrineia-bootstrap e pelo `make infra-sync-host`. Idempotente: recria as regras do zero.
+# Conexões já abertas (a sessão SSH que roda este script) sobrevivem à troca.
+set -Eeuo pipefail
+
+# shellcheck source=/dev/null
+. /etc/vitrineia/firewall.env
+
+if [ -z "${SSH_ALLOWED_CIDRS// /}" ] || [ -z "${HTTP_ALLOWED_CIDRS// /}" ]; then
+  echo "firewall.env sem SSH_ALLOWED_CIDRS ou HTTP_ALLOWED_CIDRS: nada alterado" >&2
+  exit 1
+fi
+
+ufw --force reset >/dev/null
+rm -f /etc/ufw/*.rules.[0-9]*  # backups que o reset deixa a cada execução
+ufw default deny incoming
+ufw default allow outgoing
+for cidr in ${SSH_ALLOWED_CIDRS}; do
+  ufw allow from "$cidr" to any port 22 proto tcp comment ssh >/dev/null
+done
+for cidr in ${HTTP_ALLOWED_CIDRS}; do
+  ufw allow from "$cidr" to any port 80 proto tcp comment http >/dev/null
+  ufw allow from "$cidr" to any port 443 proto tcp comment https >/dev/null
+  ufw allow from "$cidr" to any port 443 proto udp comment http3 >/dev/null
+done
+ufw --force enable
+echo "ufw: $(ufw status | grep -c ALLOW) regras (22: ${SSH_ALLOWED_CIDRS}; 80/443: $(wc -w <<<"$HTTP_ALLOWED_CIDRS") faixas)"

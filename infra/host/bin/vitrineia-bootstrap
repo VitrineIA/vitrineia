@@ -5,8 +5,6 @@ set -Eeuo pipefail
 exec > >(tee -a /var/log/vitrineia-bootstrap.log) 2>&1
 echo "== vitrineia-bootstrap $(date --iso-8601=seconds)"
 
-# shellcheck source=/dev/null
-. /etc/vitrineia/bootstrap.env  # SSH_ALLOWED_CIDRS
 export DEBIAN_FRONTEND=noninteractive
 APT_INSTALL=(apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef)
 
@@ -89,14 +87,7 @@ install -d -m 0750 -o deploy -g deploy /home/deploy/incoming
 visudo -cf /etc/sudoers.d/vitrineia-deploy
 sshd -t && systemctl reload ssh
 
-ufw --force reset >/dev/null
-ufw default deny incoming
-ufw default allow outgoing
-for cidr in ${SSH_ALLOWED_CIDRS}; do ufw allow from "$cidr" to any port 22 proto tcp; done
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw allow 443/udp
-ufw --force enable
+/usr/local/sbin/vitrineia-setup-firewall  # 22 para ssh_allowed_cidrs, 80/443 para http_allowed_cidrs
 
 systemctl enable --now fail2ban
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'

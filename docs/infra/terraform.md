@@ -20,8 +20,8 @@ Guide to setting up and operating v2 production without Laravel Forge. The decis
 ## 1. What will exist
 
 ```
-                    Internet (80/443)
-                          │
+          Internet ──► Cloudflare (proxy, WAF, cache)
+                          │  80/443 only from Cloudflare's ranges (ufw)
    VPS IP ─────► Hostinger VPS, Ubuntu 24.04  (ufw + fail2ban + unattended-upgrades)
                    ├─ Caddy :443 (automatic Let's Encrypt)
                    │    ├─ vitrineia.app ─────────► 127.0.0.1:3000  vitrineia-app.service      (node server.js)
@@ -37,7 +37,7 @@ Guide to setting up and operating v2 production without Laravel Forge. The decis
 
 The Laravel sites come from the `laravel_sites` variable and are described in section 6, "Laravel sites".
 
-**Caddy** is the only process exposed to the internet. It receives everything on ports 80/443, issues and renews the HTTPS certificates and routes by domain: `api.` to Swoole, the rest to Next.js. **Swoole** is the PHP application server (it keeps Symfony loaded in memory); both it and Next.js listen only on `127.0.0.1`.
+**Caddy** is the only process exposed to the internet. It receives everything on ports 80/443, issues and renews the HTTPS certificates and routes by domain: `api.` to Swoole, the rest to Next.js. Ports 80/443 accept only Cloudflare's ranges (`http_allowed_cidrs`, [ADR 0013](../adr/0013-origem-so-pelo-cloudflare.md)), so every domain must be proxied by Cloudflare; Caddy reads the visitor's IP from `CF-Connecting-IP` and passes it to the apps. **Swoole** is the PHP application server (it keeps Symfony loaded in memory); both it and Next.js listen only on `127.0.0.1`.
 
 | Where | What |
 | --- | --- |
@@ -224,7 +224,7 @@ That is why `main.tf` ignores changes to the VPS plan, data center, system and s
 | --- | --- | --- |
 | Hostinger account + **API token** (hPanel → Profile → API) | Terraform and `make infra-catalog` | `export HOSTINGER_API_TOKEN=...` on your machine |
 | Default payment method in the account | Only to buy a new VPS (path A) | hPanel (or `payment_method_id`) |
-| **Domain** and DNS access | A records for `vitrineia.app`, `www` and `api` | At your DNS provider (or `manage_dns = true` if the zone is on Hostinger) |
+| **Domain** and DNS access | A records for `vitrineia.app`, `www` and `api`, **proxied by Cloudflare** (orange cloud): the origin only accepts Cloudflare | Cloudflare (or set `http_allowed_cidrs = ["0.0.0.0/0", "::/0"]` and use any DNS provider, including `manage_dns = true` if the zone is on Hostinger) |
 | **Your public SSH key** | `admin` user (sudo) | `operator_ssh_public_key_path` |
 | **Deploy key pair** | GitHub Actions logging in as `deploy` | public in `deploy_ssh_public_key`; private in the `DEPLOY_SSH_KEY` secret |
 | Email for Let's Encrypt | Certificate notices | `acme_email` |
@@ -559,6 +559,7 @@ New site: add it to `laravel_sites`, run `make infra-plan` / `make infra-apply`,
 | Get a bigger VPS | Upgrade the plan through hPanel (the disk and data stay). Terraform ignores the `plan` of an existing VPS. |
 | Change domain, ports, Swoole workers | tfvars → `make infra-plan` / `make infra-apply` (updates only the stored script and DNS, if managed) → `make infra-sync-host` → restart the apps |
 | Change a script or unit in `infra/host` | PR → merge → `make infra-apply` (updates the stored script) → `make infra-sync-host` |
+| Update Cloudflare's ranges, or open 80/443 to everyone | `http_allowed_cidrs` (default in `variables.tf`, list at cloudflare.com/ips) → `make infra-plan` / `make infra-apply` → `make infra-sync-host` (rewrites the ufw rules and the Caddyfile). Keep an SSH session open while it runs. Check with `sudo ufw status` |
 | Test the bootstrap from scratch | On a disposable VPS (path B), or in an Ubuntu 24.04 container with systemd, as was done in validation (section 8). |
 | Upgrade the provider version | Change `version` in `versions.tf`, `terraform init -upgrade`, read the plan. |
 
@@ -590,5 +591,5 @@ Validated (without a Hostinger account):
 - `terraform plan`/`apply` against the real account, the VPS purchase and the `terraform import` of an existing VPS.
 - The post-install script running on a real Hostinger VPS (their Ubuntu 24.04 image) and `make infra-bootstrap` over SSH.
 - `make infra-catalog` against the real API (response format checked only against the documentation).
-- Certificate issuance by Let's Encrypt (requires DNS pointing to the VPS).
+- Certificate issuance by Let's Encrypt (requires DNS pointing to the VPS). With the origin closed to everything but Cloudflare, only the HTTP-01 challenge (through the proxy) works: check the first renewal.
 - The `deploy.yml` workflow against a real VPS and sending the backup to the bucket (`rclone`).

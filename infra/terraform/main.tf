@@ -14,6 +14,7 @@ locals {
     "/usr/local/sbin/vitrineia-status"                      = { path = "bin/vitrineia-status", mode = "0755" }
     "/usr/local/sbin/vitrineia-setup-sites"                 = { path = "bin/vitrineia-setup-sites", mode = "0755" }
     "/usr/local/sbin/vitrineia-site-deploy"                 = { path = "bin/vitrineia-site-deploy", mode = "0755" }
+    "/usr/local/sbin/vitrineia-setup-firewall"              = { path = "bin/vitrineia-setup-firewall", mode = "0755" }
     "/etc/systemd/system/vitrineia-site-queue@.service"     = { path = "systemd/vitrineia-site-queue@.service", mode = "0644" }
     "/etc/systemd/system/vitrineia-core.service"            = { path = "systemd/vitrineia-core.service", mode = "0644" }
     "/etc/systemd/system/vitrineia-app.service"             = { path = "systemd/vitrineia-app.service", mode = "0644" }
@@ -26,6 +27,10 @@ locals {
     "/etc/vitrineia/postgresql-vitrineia.conf"              = { path = "config/postgresql-vitrineia.conf", mode = "0644" }
   }
 
+  # Faixas em que o Caddy confia como proxy (para ler o IP do visitante em CF-Connecting-IP).
+  # Com a origem aberta para a internet inteira, não confia em ninguém: o cabeçalho seria forjável.
+  trusted_proxies = [for cidr in var.http_allowed_cidrs : cidr if !contains(["0.0.0.0/0", "::/0"], cidr)]
+
   # Configuração gerada a partir das variáveis (sem segredos).
   generated_files = {
     "/etc/caddy/Caddyfile" = templatefile("${path.module}/../host/caddy/Caddyfile.tftpl", {
@@ -36,6 +41,7 @@ locals {
       app_port                  = var.app_port
       core_port                 = var.core_port
       laravel_sites             = var.laravel_sites
+      trusted_proxies           = local.trusted_proxies
     })
     "/etc/vitrineia/runtime.env" = templatefile("${path.module}/../host/runtime.env.tftpl", {
       frontend_domain   = var.frontend_domain
@@ -44,7 +50,8 @@ locals {
       core_port         = var.core_port
       swoole_worker_num = var.swoole_worker_num
     })
-    "/etc/vitrineia/sites.list" = join("", [for name, site in var.laravel_sites : "${name} ${site.domain} ${site.queue_worker ? "queue" : "-"}\n"])
+    "/etc/vitrineia/firewall.env" = "SSH_ALLOWED_CIDRS=\"${join(" ", var.ssh_allowed_cidrs)}\"\nHTTP_ALLOWED_CIDRS=\"${join(" ", var.http_allowed_cidrs)}\"\n"
+    "/etc/vitrineia/sites.list"   = join("", [for name, site in var.laravel_sites : "${name} ${site.domain} ${site.queue_worker ? "queue" : "-"}\n"])
     "/etc/systemd/system/vitrineia-db-backup.timer" = templatefile("${path.module}/../host/systemd/vitrineia-db-backup.timer.tftpl", {
       backup_on_calendar = var.backup_on_calendar
     })
@@ -62,7 +69,6 @@ locals {
     timezone         = var.timezone
     operator_ssh_key = base64gzip(local.operator_ssh_key)
     deploy_ssh_key   = base64gzip(trimspace(var.deploy_ssh_public_key))
-    bootstrap_env    = base64gzip("SSH_ALLOWED_CIDRS=\"${join(" ", var.ssh_allowed_cidrs)}\"\n")
     bootstrap_script = base64gzip(file("${path.module}/../host/bin/vitrineia-bootstrap"))
     host_files       = { for destination, file in local.host_files : destination => { mode = file.mode, content = base64gzip(file("${path.module}/../host/${file.path}")) } }
     generated_files  = { for destination, content in merge(local.generated_files, local.site_pool_files) : destination => base64gzip(content) }

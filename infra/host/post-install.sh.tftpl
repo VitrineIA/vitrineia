@@ -53,7 +53,6 @@ chmod 0440 /etc/sudoers.d/90-vitrineia-admin
 visudo -cf /etc/sudoers.d/90-vitrineia-admin
 
 # --- Arquivos de infra/host --------------------------------------------------
-write_file /etc/vitrineia/bootstrap.env 0644 '${bootstrap_env}'
 write_file /usr/local/sbin/vitrineia-bootstrap 0755 '${bootstrap_script}'
 %{ for destination, file in host_files ~}
 write_file ${destination} ${file.mode} '${file.content}'

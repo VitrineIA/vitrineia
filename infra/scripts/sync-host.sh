@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reaplica infra/host na VPS sem recriar a máquina (scripts, units, Caddyfile, runtime.env).
+# Reaplica infra/host na VPS sem recriar a máquina (scripts, units, Caddyfile, runtime.env, firewall).
 # Use depois de mudar algo em infra/host ou em variáveis como domínio e portas.
 #   make infra-sync-host
 set -Eeuo pipefail
@@ -35,6 +35,7 @@ visudo -cf /etc/sudoers.d/vitrineia-deploy
 install -m 0644 /etc/vitrineia/postgresql-vitrineia.conf /etc/postgresql/17/main/conf.d/vitrineia.conf
 systemctl daemon-reload
 sshd -t && systemctl reload ssh
+/usr/local/sbin/vitrineia-setup-firewall
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy
 systemctl reload postgresql@17-main
 /usr/local/sbin/vitrineia-setup-sites

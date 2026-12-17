@@ -211,3 +211,21 @@ jobs:
           grep -q '^demo demo.example.com queue$' /tmp/rootfs/etc/vitrineia/sites.list
           sudo visudo -cf /tmp/rootfs/etc/sudoers.d/vitrineia-deploy
           shellcheck -x -S warning infra/host/bin/* infra/scripts/*.sh
+
+      - name: Firewall (ufw só para as faixas de http_allowed_cidrs)
+        run: |
+          # ufw falso: registra os comandos sem mexer no firewall do runner.
+          mkdir -p /tmp/fakebin
+          printf '#!/bin/sh\necho "ufw $*" >> /tmp/ufw.log\n[ "$1" = status ] && grep "^ufw allow" /tmp/ufw.log | sed "s/^/ALLOW /"\nexit 0\n' > /tmp/fakebin/ufw
+          chmod +x /tmp/fakebin/ufw
+          grep -q '^HTTP_ALLOWED_CIDRS="173.245.48.0/20 ' /tmp/rootfs/etc/vitrineia/firewall.env
+          sudo cp /tmp/rootfs/etc/vitrineia/firewall.env /etc/vitrineia/
+          sudo env PATH="/tmp/fakebin:$PATH" /usr/local/sbin/vitrineia-setup-firewall
+          ranges="$(. /tmp/rootfs/etc/vitrineia/firewall.env && wc -w <<<"$HTTP_ALLOWED_CIDRS")"
+          test "$(grep -c 'port 443 proto tcp' /tmp/ufw.log)" = "$ranges"
+          test "$(grep -c 'port 80 proto tcp' /tmp/ufw.log)" = "$ranges"
+          if grep -E 'allow (80|443)/' /tmp/ufw.log; then echo '80/443 aberto para todos'; exit 1; fi
+          grep -q 'port 22 proto tcp' /tmp/ufw.log
+          # O Caddyfile confia nas mesmas faixas como proxy.
+          grep -q 'trusted_proxies static 173.245.48.0/20 ' /tmp/rootfs/etc/caddy/Caddyfile
+          grep -q 'client_ip_headers CF-Connecting-IP' /tmp/rootfs/etc/caddy/Caddyfile

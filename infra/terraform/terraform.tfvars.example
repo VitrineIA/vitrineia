@@ -21,6 +21,10 @@ deploy_ssh_public_key = "ssh-ed25519 AAAA... github-actions-deploy"
 # Restringir o SSH ao seu IP impede o deploy pelo GitHub Actions (IPs variáveis).
 # ssh_allowed_cidrs = ["0.0.0.0/0", "::/0"]
 
+# Origens liberadas em 80/443. O padrão são as faixas do Cloudflare (domínios com proxy).
+# Sem Cloudflare na frente, abra para todos:
+# http_allowed_cidrs = ["0.0.0.0/0", "::/0"]
+
 # Só se o DNS do domínio estiver na Hostinger (substitui os registros A atuais):
 # manage_dns = true
 # dns_zone   = "vitrineia.app"

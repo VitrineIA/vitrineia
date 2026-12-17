@@ -195,6 +195,7 @@ Hostinger does not accept cloud-init. The equivalent is the **post-install scrip
                                                        ├─ official repositories: PHP 8.4, PostgreSQL 17, Node 22, Caddy
                                                        ├─ creates the vitrineia database (encoding UTF8, locale C.UTF-8)
                                                        ├─ key-only ssh without root, ufw, fail2ban, journald, updates
+                                                       ├─ Redis and memcached listen on loopback only
                                                        └─ enables the units (they start once there is a release)
 ```
 

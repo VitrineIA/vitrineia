@@ -113,7 +113,14 @@ systemctl enable --now vitrineia-db-backup.timer
 for web_server in nginx apache2; do
   systemctl disable --now "$web_server" >/dev/null 2>&1 || true
 done
-systemctl enable --now redis-server
+# Redis e memcached só no loopback: os sites usam 127.0.0.1, e a imagem da VPS pode vir
+# com 0.0.0.0 (o ufw bloqueia de fora; isto é a segunda camada).
+sed -i -E 's/^bind .*/bind 127.0.0.1 -::1/' /etc/redis/redis.conf
+systemctl enable redis-server && systemctl restart redis-server
+if [ -f /etc/memcached.conf ]; then
+  sed -i -E 's/^-l 0\.0\.0\.0$/-l 127.0.0.1/' /etc/memcached.conf
+  systemctl restart memcached
+fi
 /usr/local/sbin/vitrineia-setup-sites
 systemctl enable caddy
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

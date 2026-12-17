@@ -1,28 +1,28 @@
-# ADR 0005: Autenticação com access token JWT + refresh token rotativo em cookie
+# ADR 0005: Authentication with a JWT access token + rotating refresh token in a cookie
 
-- **Status:** Aceito (decidido durante a implementação; revisar com os sócios)
-- **Data:** 2026-12-13
+- **Status:** Accepted (decided during implementation; to be reviewed with the partners)
+- **Date:** 2026-12-13
 - **Spec:** #9
 
-## Contexto
-O painel Next.js (`app.vitrineia.app`, inicialmente na Vercel) consome a API Symfony (`api.vitrineia.app`, VPS, Swoole). No futuro haverá app Expo e portais do Club por subdomínio. Precisamos de login por e-mail/senha e Google (#16).
+## Context
+The Next.js dashboard (`app.vitrineia.app`, initially on Vercel) consumes the Symfony API (`api.vitrineia.app`, VPS, Swoole). In the future there will be an Expo app and Club portals on subdomains. We need login by email/password and Google (#16).
 
-## Opções
-1. **Sessão stateful por cookie:** simples no browser, mas exige store de sessão compartilhado entre workers Swoole, CSRF em toda mutação e não serve bem ao app mobile.
-2. **JWT de acesso curto + refresh token opaco rotativo em cookie HttpOnly (escolhida).**
+## Options
+1. **Stateful cookie session:** simple in the browser, but requires a session store shared between Swoole workers, CSRF protection on every mutation, and does not suit the mobile app well.
+2. **Short-lived access JWT + opaque rotating refresh token in an HttpOnly cookie (chosen).**
 
-## Decisão
-- `POST /api/auth/login` (ou o callback do Google) emite:
-  - **access token** JWT HS256, 15 minutos, `sub` = id do usuário, devolvido no corpo. O front guarda **em memória** e envia `Authorization: Bearer`.
-  - **refresh token** opaco (32 bytes aleatórios), guardado apenas como hash SHA-256 em `iam_refresh_tokens`, enviado em cookie `vitrineia_refresh` (`HttpOnly`, `Secure` fora de dev, `SameSite=Lax`, `Path=/api/auth`, domínio configurável por `AUTH_COOKIE_DOMAIN`), validade 30 dias.
-- `POST /api/auth/refresh` rotaciona: o token usado é marcado como substituído e um novo é emitido. **Reuso** de um token já rotacionado revoga toda a família (detecção de roubo).
-- Logout revoga o refresh token atual; `allDevices` revoga todos. Redefinir/trocar senha revoga todos.
-- CSRF: as rotas que leem o cookie (`/api/auth/refresh`, `/api/auth/logout`) só aceitam `POST` com `Content-Type: application/json` e `Origin` na allowlist (`FRONTEND_URL`); as demais usam Bearer e não dependem de cookie.
-- CORS: `FRONTEND_URL` com `credentials: true`.
-- Google: o fluxo começa por `POST /api/auth/google/url` e termina no callback da API, que define o cookie de refresh e redireciona para `${FRONTEND_URL}/auth/callback`. O front então chama `/api/auth/refresh`.
-- App mobile (futuro): pode receber o refresh token no corpo em um endpoint dedicado e guardá-lo no SecureStore, sem mudar o modelo.
+## Decision
+- `POST /api/auth/login` (or the Google callback) issues:
+  - an **access token**, JWT HS256, 15 minutes, `sub` = user id, returned in the body. The frontend keeps it **in memory** and sends `Authorization: Bearer`.
+  - an opaque **refresh token** (32 random bytes), stored only as a SHA-256 hash in `iam_refresh_tokens`, sent in the `vitrineia_refresh` cookie (`HttpOnly`, `Secure` outside dev, `SameSite=Lax`, `Path=/api/auth`, domain configurable through `AUTH_COOKIE_DOMAIN`), valid for 30 days.
+- `POST /api/auth/refresh` rotates: the token used is marked as replaced and a new one is issued. **Reuse** of an already rotated token revokes the whole family (theft detection).
+- Logout revokes the current refresh token; `allDevices` revokes all of them. Resetting/changing the password revokes all of them.
+- CSRF: the routes that read the cookie (`/api/auth/refresh`, `/api/auth/logout`) only accept `POST` with `Content-Type: application/json` and an `Origin` in the allowlist (`FRONTEND_URL`); the others use Bearer and do not depend on cookies.
+- CORS: `FRONTEND_URL` with `credentials: true`.
+- Google: the flow starts with `POST /api/auth/google/url` and ends at the API callback, which sets the refresh cookie and redirects to `${FRONTEND_URL}/auth/callback`. The frontend then calls `/api/auth/refresh`.
+- Mobile app (future): it can receive the refresh token in the body from a dedicated endpoint and keep it in SecureStore, without changing the model.
 
-## Consequências
-- API sem estado de sessão: nada a compartilhar entre workers Swoole além do banco.
-- Revogação do access token não é imediata (até 15 min); ações sensíveis revalidam a membership no banco a cada requisição, então perder acesso à loja é imediato.
-- Front precisa de um "silent refresh" ao carregar a página e ao receber 401.
+## Consequences
+- API with no session state: nothing to share between Swoole workers besides the database.
+- Access token revocation is not immediate (up to 15 min); sensitive actions revalidate the membership in the database on every request, so losing access to the store is immediate.
+- The frontend needs a "silent refresh" when loading the page and when receiving a 401.

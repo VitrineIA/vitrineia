@@ -1,105 +1,105 @@
 # Spec: IAM (Identity and Access Management)
 
-- **Módulo:** `src/Module/IAM`
-- **Status:** Rascunho para revisão
-- **Issues:** ver o GitHub Project, label `iam`
+- **Module:** `src/Module/IAM`
+- **Status:** Draft for review
+- **Issues:** see the GitHub Project, label `iam`
 
-## Objetivo
+## Goal
 
-Autenticar as pessoas que usam a VitrineIA e controlar o que cada uma pode fazer em cada loja, com um modelo de papéis (roles) e permissões que sirva a todos os produtos (Activate, Intelligence, Club).
+Authenticate the people who use VitrineIA and control what each of them can do in each store, with a model of roles and permissions that serves all products (Activate, Intelligence, Club).
 
-## Atores
+## Actors
 
-| Ator | Quem é | Onde atua |
+| Actor | Who they are | Where they act |
 | --- | --- | --- |
-| **Lojista (Owner)** | Quem criou a loja na VitrineIA ou recebeu a propriedade | Painel da loja |
-| **Membro da equipe** | Pessoa convidada pelo lojista para administrar a loja | Painel da loja, conforme o papel |
-| **Cliente final (consumidor)** | Cliente da loja, ex.: membro do Club | Portal da loja (fora do primeiro corte, ver abaixo) |
-| **Admin da plataforma** | Equipe VitrineIA | Backoffice interno (futuro) |
+| **Merchant (Owner)** | Whoever created the store on VitrineIA or received ownership | Store dashboard |
+| **Team member** | Person invited by the merchant to manage the store | Store dashboard, according to their role |
+| **End customer (consumer)** | The store's customer, e.g. a Club member | Store portal (outside the first cut, see below) |
+| **Platform admin** | VitrineIA team | Internal backoffice (future) |
 
-## Modelo de domínio
+## Domain model
 
 ```
-User (identidade global)
-  ├── id, email (único), name, passwordHash, emailVerifiedAt, status
+User (global identity)
+  ├── id, email (unique), name, passwordHash, emailVerifiedAt, status
   └── 1..n Membership
-Membership (vínculo usuário ↔ loja)
+Membership (user ↔ store link)
   ├── userId, storeId, role, status (invited | active | suspended), invitedBy
-Store (tenant)  ← dono do ciclo de vida é o módulo Store; IAM guarda apenas a referência
-Role → conjunto de Permissions (definido em código, versionado)
+Store (tenant)  ← its lifecycle is owned by the Store module; IAM keeps only the reference
+Role → set of Permissions (defined in code, versioned)
 Invitation
   ├── storeId, email, role, token (hash), expiresAt, status
 ```
 
-- Um usuário pode pertencer a várias lojas, com um papel diferente em cada uma.
-- O papel vive na **Membership**, não no usuário.
-- Toda loja tem **pelo menos um Owner** ativo (invariante).
+- A user can belong to several stores, with a different role in each one.
+- The role lives in the **Membership**, not in the user.
+- Every store has **at least one** active **Owner** (invariant).
 
-## Papéis iniciais
+## Initial roles
 
-| Permissão | Owner | Manager |
+| Permission | Owner | Manager |
 | --- | :-: | :-: |
-| Ver e operar produtos contratados (campanhas, análises, club) | ✅ | ✅ |
-| Configurar integrações e políticas de autonomia | ✅ | ✅ |
-| Convidar e remover membros | ✅ | ✅ (apenas Managers) |
-| Alterar papéis de membros | ✅ | ❌ |
-| Convidar outro Owner | ✅ | ❌ |
-| Gerenciar cobrança, planos e créditos | ✅ | ❌ |
-| Transferir propriedade / excluir a loja | ✅ | ❌ |
+| View and operate subscribed products (campaigns, analyses, club) | ✅ | ✅ |
+| Configure integrations and autonomy policies | ✅ | ✅ |
+| Invite and remove members | ✅ | ✅ (Managers only) |
+| Change member roles | ✅ | ❌ |
+| Invite another Owner | ✅ | ❌ |
+| Manage billing, plans and credits | ✅ | ❌ |
+| Transfer ownership / delete the store | ✅ | ❌ |
 
-- Um Owner pode promover outra pessoa a Owner (mesma força de perfil). O último Owner não pode sair nem ser rebaixado.
-- Papéis são mapeados para **permissões granulares** (ex.: `campaign.execute`, `billing.manage`, `member.invite`). O código verifica permissões, nunca nomes de papéis. Isso permite adicionar papéis (ex.: Operador, Leitura) ou papéis customizados depois sem reescrever as checagens.
+- An Owner can promote someone else to Owner (same level of power). The last Owner cannot leave or be demoted.
+- Roles map to **granular permissions** (e.g. `campaign.execute`, `billing.manage`, `member.invite`). The code checks permissions, never role names. This allows adding roles (e.g. Operator, Read-only) or custom roles later without rewriting the checks.
 
-## Autenticação do lojista e da equipe
+## Merchant and team authentication
 
-- Cadastro com e-mail e senha, verificação de e-mail obrigatória antes de conectar loja.
-- Login, logout, recuperação de senha por e-mail com token de uso único e expiração curta.
-- Hash de senha com o hasher nativo do Symfony (argon2id/bcrypt automático).
-- Rate limiting em login, cadastro e recuperação (Symfony RateLimiter).
-- **Sessão (proposta, a confirmar na spec técnica):** access token curto (JWT) + refresh token rotativo em cookie HttpOnly/Secure/SameSite, com API e app em subdomínios de `vitrineia.app`. Alternativa: sessão stateful por cookie. Decisão registrada em ADR antes da implementação.
-- Fora do primeiro corte: outros provedores sociais (Apple, Microsoft), 2FA, SSO. O modelo não deve impedir adicioná-los.
+- Sign-up with email and password, with mandatory email verification before connecting a store.
+- Login, logout, password recovery by email with a single-use, short-lived token.
+- Password hashing with Symfony's native hasher (automatic argon2id/bcrypt).
+- Rate limiting on login, sign-up and recovery (Symfony RateLimiter).
+- **Session (proposal, to be confirmed in the technical spec):** short-lived access token (JWT) + rotating refresh token in an HttpOnly/Secure/SameSite cookie, with API and app on subdomains of `vitrineia.app`. Alternative: stateful cookie session. Decision recorded in an ADR before implementation.
+- Outside the first cut: other social providers (Apple, Microsoft), 2FA, SSO. The model must not prevent adding them.
 
-## Login com Google (prioridade)
+## Login with Google (priority)
 
-Entrar com Google faz parte do **primeiro corte**, lado a lado com e-mail e senha.
+Signing in with Google is part of the **first cut**, side by side with email and password.
 
-- OAuth 2.0 / OpenID Connect (Authorization Code + PKCE, `state`, `nonce`), com validação do ID token e exigência de `email_verified`.
-- Entidade `ExternalIdentity` (provider, `sub`, userId): o vínculo é pelo identificador do Google, não pelo e-mail. Um `User` pode ter senha, Google ou ambos, mas nunca nenhum método.
-- Novo usuário via Google já nasce com e-mail verificado e sem senha.
-- Se já existir conta com o mesmo e-mail, a vinculação só acontece com e-mail verificado pelo Google e gera evento de segurança.
-- Convites podem ser aceitos com Google quando o e-mail coincide com o convidado.
-- A sessão emitida é a mesma do login normal.
+- OAuth 2.0 / OpenID Connect (Authorization Code + PKCE, `state`, `nonce`), with ID token validation and `email_verified` required.
+- `ExternalIdentity` entity (provider, `sub`, userId): the link is by Google's identifier, not by email. A `User` can have a password, Google or both, but never no method at all.
+- A new user via Google starts with a verified email and no password.
+- If an account with the same email already exists, linking only happens with an email verified by Google and generates a security event.
+- Invitations can be accepted with Google when the email matches the invited one.
+- The session issued is the same as for a regular login.
 
-## Autorização e isolamento por loja
+## Authorization and isolation by store
 
-- Toda requisição de dados de loja resolve o `TenantContext` (loja ativa) e verifica que o usuário tem Membership ativa nela.
-- Checagens de permissão via Symfony Voters (`is_granted('campaign.execute', $store)`).
-- Repositórios de dados de loja exigem o tenant: não existe consulta sem `storeId`.
-- Com Swoole, teste obrigatório garantindo que usuário e tenant não vazam entre requisições.
+- Every request for store data resolves the `TenantContext` (active store) and checks that the user has an active Membership in it.
+- Permission checks via Symfony Voters (`is_granted('campaign.execute', $store)`).
+- Store data repositories require the tenant: there is no query without `storeId`.
+- With Swoole, a mandatory test ensures that user and tenant do not leak between requests.
 
-## Cliente final (consumidor)
+## End customer (consumer)
 
-O Club exige que clientes da loja acessem um portal. Eles **não** são membros da equipe: são uma identidade separada, por loja, provavelmente com login sem senha (link mágico ou código pelo WhatsApp). Fica fora do primeiro corte do IAM, mas o modelo deve reservar espaço para um segundo tipo de identidade (`Customer`/`Member`) sem misturar com `User`.
+Club requires the store's customers to access a portal. They are **not** team members: they are a separate identity, per store, probably with passwordless login (magic link or code via WhatsApp). This is outside the first cut of IAM, but the model must leave room for a second type of identity (`Customer`/`Member`) without mixing it with `User`.
 
-## Auditoria
+## Audit
 
-Registrar eventos de segurança: login com sucesso/falha, troca de senha, convite enviado/aceito, mudança de papel, remoção de membro, transferência de propriedade. Esses eventos alimentam a trilha de auditoria exigida pelo produto.
+Record security events: successful/failed login, password change, invitation sent/accepted, role change, member removal, ownership transfer. These events feed the audit trail required by the product.
 
-## Critérios de aceite do módulo (primeiro corte)
+## Module acceptance criteria (first cut)
 
-- [ ] Pessoa se cadastra, verifica e-mail, faz login e logout.
-- [ ] Pessoa se cadastra e entra com Google; conta existente é vinculada com segurança.
-- [ ] Ao criar a loja, quem criou vira Owner.
-- [ ] Owner convida Owner ou Manager por e-mail; convite expira e pode ser revogado.
-- [ ] Manager convida apenas Manager e não acessa cobrança.
-- [ ] Último Owner não pode ser removido nem rebaixado.
-- [ ] Usuário sem Membership ativa recebe 403/404 em dados da loja.
-- [ ] Eventos de segurança ficam registrados.
-- [ ] Deptrac garante que nenhum módulo usa classes internas do IAM.
+- [ ] A person signs up, verifies their email, logs in and logs out.
+- [ ] A person signs up and logs in with Google; an existing account is linked securely.
+- [ ] When a store is created, its creator becomes Owner.
+- [ ] An Owner invites an Owner or Manager by email; the invitation expires and can be revoked.
+- [ ] A Manager invites only Managers and cannot access billing.
+- [ ] The last Owner cannot be removed or demoted.
+- [ ] A user without an active Membership receives 403/404 on store data.
+- [ ] Security events are recorded.
+- [ ] Deptrac ensures that no module uses IAM's internal classes.
 
-## Questões em aberto
+## Open questions
 
-1. JWT + refresh ou sessão stateful? (ver acima)
-2. Precisamos de um papel somente leitura no lançamento?
-3. Admin da plataforma: usuário comum com flag ou identidade separada?
-4. Login do cliente final: link mágico por e-mail ou código pelo WhatsApp?
+1. JWT + refresh or stateful session? (see above)
+2. Do we need a read-only role at launch?
+3. Platform admin: regular user with a flag or a separate identity?
+4. End customer login: magic link by email or code via WhatsApp?

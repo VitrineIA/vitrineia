@@ -1,24 +1,24 @@
-# Login com Google: configuração
+# Login with Google: configuration
 
-O fluxo é OpenID Connect (Authorization Code + PKCE, `state` e `nonce`). Detalhes de segurança em `docs/specs/iam.md`
-e ADR 0005.
+The flow is OpenID Connect (Authorization Code + PKCE, `state` and `nonce`). Security details in `docs/specs/iam.md`
+and ADR 0005.
 
-## Credenciais (uma vez por ambiente)
+## Credentials (once per environment)
 
-1. Google Cloud Console → APIs e serviços → Tela de consentimento OAuth: tipo **Externo**, escopos `openid`,
+1. Google Cloud Console → APIs & Services → OAuth consent screen: type **External**, scopes `openid`,
    `email`, `profile`.
-2. Credenciais → Criar ID do cliente OAuth → **Aplicativo da Web**.
-3. URI de redirecionamento autorizado: `${API_URL}/api/auth/google/callback`.
+2. Credentials → Create OAuth client ID → **Web application**.
+3. Authorized redirect URI: `${API_URL}/api/auth/google/callback`.
    - Local: `http://localhost:8000/api/auth/google/callback`
-4. Coloque `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` em `apps/core/.env.local` (não versionado) ou nas variáveis
-   do ambiente de produção. Nunca em arquivo versionado.
+4. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/core/.env.local` (not versioned) or in the production
+   environment variables. Never in a versioned file.
 
-## Regras implementadas
+## Implemented rules
 
-- A conta é vinculada pelo `sub` do Google, nunca só pelo e-mail.
-- `email_verified` é obrigatório.
-- Se o e-mail já tem conta **verificada**, o Google é vinculado a ela.
-- Se o e-mail tem conta **não verificada** com senha, a senha é descartada e as sessões revogadas: quem cadastrou
-  não provou ser dono do e-mail (proteção contra pré-cadastro).
-- Desvincular o Google exige ter senha (`last_login_method`).
-- Nos testes o provedor é substituído por `tests/Support/FakeGoogleIdentityProvider`.
+- The account is linked by Google's `sub`, never by email alone.
+- `email_verified` is required.
+- If the email already has a **verified** account, Google is linked to it.
+- If the email has an **unverified** account with a password, the password is discarded and the sessions are revoked: whoever signed up
+  did not prove they own the email (protection against pre-registration).
+- Unlinking Google requires having a password (`last_login_method`).
+- In tests the provider is replaced by `tests/Support/FakeGoogleIdentityProvider`.

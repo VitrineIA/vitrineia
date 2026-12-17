@@ -1,17 +1,17 @@
 ---
 name: implement-spec
-description: Implementar uma spec (issue) do GitHub Project VitrineIA v2 de ponta a ponta, da leitura da issue ao PR com CI verde. Use quando pedirem para implementar uma issue/spec pelo número.
+description: Implement a spec (issue) from the VitrineIA v2 GitHub Project end to end, from reading the issue to a PR with green CI. Use when asked to implement an issue/spec by number.
 ---
 
-# Implementar spec
+# Implement a spec
 
-1. **Ler** a issue: `gh issue view <N> --repo VitrineIA/vitrineia`. Ler também os docs citados (`docs/specs`, `docs/adr`, `docs/api/openapi.yaml`).
-2. **Branch**: use a branch ligada à issue se existir (`gh issue develop --list <N>`); senão crie a partir de `main`. Atualize com `main` antes de começar.
-3. **Plano**: liste os critérios de aceite da issue e mapeie cada um para código + teste.
-4. **Implementar** seguindo `CLAUDE.md` e, no backend, a skill `new-use-case`. Um commit por passo coerente.
-5. **Verificar**: `make test`, `make lint` (backend) e `make app-lint app-test app-build` (front) passando.
-6. **Contrato**: se a API mudou, atualize `docs/api/openapi.yaml`.
-7. **PR**: `gh pr create` com `Closes #<N>`, preenchendo o template (o que mudou, como testar, checklist). Marque na issue os critérios de aceite atendidos.
-8. **Project**: o item da issue vai para "In Progress" ao abrir o PR e "Done" ao mergear.
+1. **Read** the issue: `gh issue view <N> --repo VitrineIA/vitrineia`. Also read the docs it cites (`docs/specs`, `docs/adr`, `docs/api/openapi.yaml`).
+2. **Branch**: use the branch linked to the issue if there is one (`gh issue develop --list <N>`); otherwise create it from `main`. Update it with `main` before starting.
+3. **Plan**: list the issue's acceptance criteria and map each one to code + test.
+4. **Implement** following `CLAUDE.md` and, on the backend, the `new-use-case` skill. One commit per coherent step.
+5. **Verify**: `make test`, `make lint` (backend) and `make app-lint app-test app-build` (frontend) passing.
+6. **Contract**: if the API changed, update `docs/api/openapi.yaml`.
+7. **PR**: `gh pr create` with `Closes #<N>`, filling in the template (what changed, how to test, checklist). Check off the acceptance criteria met in the issue.
+8. **Project**: the issue's item moves to "In Progress" when the PR is opened and to "Done" when it is merged.
 
-Nunca marque um critério como feito sem um teste ou verificação que o comprove.
+Never mark a criterion as done without a test or check that proves it.

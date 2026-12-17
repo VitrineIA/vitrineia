@@ -1,13 +1,13 @@
 # Specs
 
-Cada spec vira uma issue em `VitrineIA/vitrineia`, ligada ao [GitHub Project VitrineIA v2](https://github.com/orgs/VitrineIA/projects/1) e com uma branch própria criada a partir da issue.
+Each spec becomes an issue in `VitrineIA/vitrineia`, linked to the [VitrineIA v2 GitHub Project](https://github.com/orgs/VitrineIA/projects/1) and with its own branch created from the issue.
 
-Specs grandes (um módulo inteiro) ganham também um documento aqui, ex.: [iam.md](iam.md). As issues detalham cada fatia implementável.
+Large specs (an entire module) also get a document here, e.g. [iam.md](iam.md). The issues detail each implementable slice.
 
-## Formato de uma issue de spec
+## Format of a spec issue
 
-- **Contexto:** por que isso existe.
-- **Escopo:** o que entra.
-- **Fora de escopo:** o que não entra.
-- **Critérios de aceite:** checklist verificável.
-- **Notas técnicas e dependências.**
+- **Context:** why this exists.
+- **Scope:** what is included.
+- **Out of scope:** what is not included.
+- **Acceptance criteria:** verifiable checklist.
+- **Technical notes and dependencies.**

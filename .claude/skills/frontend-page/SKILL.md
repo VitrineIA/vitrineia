@@ -1,16 +1,16 @@
 ---
 name: frontend-page
-description: Criar uma página ou fluxo no painel Next.js (apps/app) seguindo o design system da VitrineIA, o cliente de API tipado e as regras de permissão. Use para qualquer tela nova do painel.
+description: Create a page or flow in the Next.js dashboard (apps/app) following the VitrineIA design system, the typed API client and the permission rules. Use for any new dashboard screen.
 ---
 
-# Nova página do painel
+# New dashboard page
 
-1. Rota em `apps/app/src/app/(dashboard)/<rota>/page.tsx` (área logada) ou `src/app/(auth)/...` (público). Use os layouts existentes, nunca recrie sidebar/topbar.
-2. Dados: funções em `src/lib/api/<recurso>.ts` usando o `apiClient` (lida com Bearer, refresh silencioso e erros no formato da API). Tipos em `src/lib/api/types.ts`, alinhados com `docs/api/openapi.yaml`.
-3. UI: componentes de `src/components/ui` (Button, Input, Card, Badge, Dialog, Table...). Cores só por tokens (`bg-surface`, `text-muted`, `bg-primary`...). Dark-first.
-4. Estados obrigatórios: carregando, vazio, erro, sucesso e **sem permissão** (use `usePermissions().can('perm')`).
-5. Formulários: validação no cliente com zod + exibição de `error.details` vindos da API.
-6. Nomes por extenso, sem abreviação nem letra solta (`response`, `event`, `member`, `index`): regra "Nomes" do `CLAUDE.md` da raiz, verificada pelo ESLint.
-7. Textos em português do Brasil, tom direto, sem prometer resultado financeiro.
-8. Teste de componente com Testing Library em `__tests__` ao lado da página.
-9. `pnpm lint && pnpm typecheck && pnpm test && pnpm build` em `apps/app`.
+1. Route in `apps/app/src/app/(dashboard)/<route>/page.tsx` (logged-in area) or `src/app/(auth)/...` (public). Use the existing layouts; never recreate the sidebar/topbar.
+2. Data: functions in `src/lib/api/<resource>.ts` using the `apiClient` (handles Bearer, silent refresh and errors in the API format). Types in `src/lib/api/types.ts`, aligned with `docs/api/openapi.yaml`.
+3. UI: components from `src/components/ui` (Button, Input, Card, Badge, Dialog, Table...). Colors only through tokens (`bg-surface`, `text-muted`, `bg-primary`...). Dark-first.
+4. Required states: loading, empty, error, success and **no permission** (use `usePermissions().can('perm')`).
+5. Forms: client-side validation with zod + display of the `error.details` returned by the API.
+6. Full names, no abbreviations or single letters (`response`, `event`, `member`, `index`): the "Naming" rule in the root `CLAUDE.md`, enforced by ESLint.
+7. Copy in Brazilian Portuguese, direct tone, with no promises of financial results.
+8. Component test with Testing Library in `__tests__` next to the page.
+9. `pnpm lint && pnpm typecheck && pnpm test && pnpm build` in `apps/app`.

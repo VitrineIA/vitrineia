@@ -1,71 +1,71 @@
-# apps/core: regras locais do backend
+# apps/core: local backend rules
 
-API Symfony 7.4 LTS rodando no Swoole (Symfony Runtime), PHP 8.4, PostgreSQL 17, Doctrine ORM na escrita e DBAL na leitura (ADR 0007).
-Leia também o `CLAUDE.md` da raiz e `docs/architecture/backend-modules.md`.
+Symfony 7.4 LTS API running on Swoole (Symfony Runtime), PHP 8.4, PostgreSQL 17, Doctrine ORM for writes and DBAL for reads (ADR 0007).
+Also read the root `CLAUDE.md` and `docs/architecture/backend-modules.md`.
 
-## Estrutura
+## Structure
 
 ```
 modules/
   Shared/   Shared Kernel: Identity, AggregateRoot, DomainEvent, buses, TransactionManager, JsonResponder, ConnectionGuard
-  IAM/      usuários, sessões (JWT + refresh rotativo), Google OIDC, equipes, convites, permissões, auditoria
-  Store/    a loja (tenant). Cria a loja; o IAM reage ao evento de integração e cria a equipe com o Owner
-src/        Kernel e comandos que orquestram vários módulos (ex.: app:seed)
-tests/      Unit (domínio, sem banco) e Functional (HTTP de ponta a ponta, banco de teste)
+  IAM/      users, sessions (JWT + rotating refresh), Google OIDC, teams, invitations, permissions, audit
+  Store/    the store (tenant). Creates the store; IAM reacts to the integration event and creates the team with the Owner
+src/        Kernel and commands that orchestrate several modules (e.g. app:seed)
+tests/      Unit (domain, no database) and Functional (end-to-end HTTP, test database)
 ```
 
-Cada módulo: `Domain` (puro PHP) → `Application` (Command/Query + Handler, Port, View) → `Infrastructure`
-(repositórios ORM, leituras DBAL, serviços, listeners, Integration API) → `Presentation/Http` (uma action invocável por endpoint).
+Each module: `Domain` (pure PHP) → `Application` (Command/Query + Handler, Port, View) → `Infrastructure`
+(ORM repositories, DBAL reads, services, listeners, Integration API) → `Presentation/Http` (one invokable action per endpoint).
 
-## Receita de um caso de uso
+## Recipe for a use case
 
-1. `Application/Command/Faz.php` (DTO readonly) + `FazHandler.php` (`implements CommandHandler`, método `handle`).
-2. Handler: `$this->transaction->run(fn () => ...)`, salva o agregado e chama `$this->dispatchEvents($agregado)`.
-3. Action em `Presentation/Http/...Action.php` com `#[Route]`, valida com `InputValidator` e chama o `CommandBus`.
-4. Rota de loja: `/api/stores/{storeId}/...` + `#[RequiresPermission('perm')]`. O `StoreAccessListener` devolve 404
-   para quem não é membro e 403 sem a permissão. A regra fina (ex.: Manager só remove Manager) fica no agregado.
-5. Erros de negócio: `IamException`/`StoreException` com `errorCode()` e `ErrorKind`; viram `{"error":{code,message}}`.
-6. Teste unitário do invariante + teste funcional do endpoint + `docs/api/openapi.yaml` atualizado.
+1. `Application/Command/DoSomething.php` (readonly DTO) + `DoSomethingHandler.php` (`implements CommandHandler`, `handle` method).
+2. Handler: `$this->transaction->run(fn () => ...)`, saves the aggregate and calls `$this->dispatchEvents($aggregate)`.
+3. Action in `Presentation/Http/...Action.php` with `#[Route]`, validates with `InputValidator` and calls the `CommandBus`.
+4. Store route: `/api/stores/{storeId}/...` + `#[RequiresPermission('perm')]`. The `StoreAccessListener` returns 404
+   to non-members and 403 without the permission. Fine-grained rules (e.g. a Manager can only remove Managers) live in the aggregate.
+5. Business errors: `IamException`/`StoreException` with `errorCode()` and `ErrorKind`; they become `{"error":{code,message}}`.
+6. Unit test for the invariant + functional test for the endpoint + updated `docs/api/openapi.yaml`.
 
 ## Swoole
 
-- O container vive entre requisições. Serviço com estado de requisição implementa `ResetInterface`.
-- `ConnectionGuard` desfaz transação esquecida e reconecta se o PostgreSQL derrubou a conexão.
-- `tests/Functional/Runtime/LongRunningProcessTest` roda várias requisições no mesmo kernel: mantenha verde.
-- Em dev cada worker atende 1 requisição (`max_request=1`), então mudanças valem sem reiniciar.
+- The container lives across requests. A service with request state implements `ResetInterface`.
+- `ConnectionGuard` rolls back forgotten transactions and reconnects if PostgreSQL dropped the connection.
+- `tests/Functional/Runtime/LongRunningProcessTest` runs several requests on the same kernel: keep it green.
+- In dev each worker serves 1 request (`max_request=1`), so changes take effect without a restart.
 
-## Doctrine ORM no Swoole (regras)
+## Doctrine ORM on Swoole (rules)
 
-O worker do Swoole atende muitas requisições com o mesmo `EntityManager`. O registry do DoctrineBundle (tag `kernel.reset`)
-faz `clear()` entre requisições e recria o `EntityManager` se ele ficou fechado. Isso só protege quem segue estas regras:
+The Swoole worker serves many requests with the same `EntityManager`. The DoctrineBundle registry (`kernel.reset` tag)
+calls `clear()` between requests and recreates the `EntityManager` if it was left closed. That only protects those who follow these rules:
 
-1. **Domínio sem Doctrine.** Mapeamento em XML em `modules/<BC>/Infrastructure/Persistence/Doctrine/mapping/<Classe>.orm.xml`
-   (subnamespace vira prefixo: `ValueObject.ExternalIdentity.orm.xml`). Value object novo = tipo DBAL em `…/Doctrine/Type`
-   registrado em `config/packages/doctrine.yaml`. Nada de atributos `#[ORM\…]` nem `Collection` no `Domain` (o Deptrac barra).
-2. **ORM só na escrita.** Repositório de agregado usa o ORM. Listagem, relatório e dashboard usam DBAL no query handler.
-3. **`save()` = `persist` + `flush`, sempre dentro de `TransactionManager::run()`.** O `flush` grava *todas* as entidades
-   sujas, não só a do repositório: não altere um agregado que você não vai salvar no mesmo caso de uso.
-4. **Nunca guarde entidade em propriedade de serviço** (cache, "usuário atual", memo). Depois do `clear()` ela fica
-   desconectada e velha. Guarde o ID e busque de novo. Vale também para `static`.
-5. **Erro no `flush` fecha o `EntityManager`.** Não capture a exceção para seguir usando repositórios na mesma requisição:
-   deixe subir (vira resposta de erro). A próxima requisição recebe um `EntityManager` novo. Injete sempre
-   `EntityManagerInterface` (serviço que o registry reinicia), nunca guarde o resultado de `getRepository()` em cache estático.
-6. **Rollback limpa a memória.** O `DoctrineTransactionManager` faz `clear()` no rollback; não reaproveite objetos carregados
-   antes da falha.
-7. **SQL de escrita em tabela do ORM: evite.** Se for inevitável (seed, teste, correção de dado), chame `$entityManager->clear()` logo
-   depois no mesmo processo, senão o identity map devolve a versão antiga (exemplo em `src/Command/SeedCommand.php`).
-8. **Datas:** tipo `utc_datetime` (UTC, com microssegundos). Nunca `datetimetz_immutable`, que perde os microssegundos.
-9. **Parâmetros:** em `IN` passe as strings (`$id->value`); em parâmetro único passe o value object com o tipo explícito
+1. **Domain without Doctrine.** XML mapping in `modules/<BC>/Infrastructure/Persistence/Doctrine/mapping/<Class>.orm.xml`
+   (the subnamespace becomes a prefix: `ValueObject.ExternalIdentity.orm.xml`). New value object = DBAL type in `…/Doctrine/Type`
+   registered in `config/packages/doctrine.yaml`. No `#[ORM\…]` attributes or `Collection` in `Domain` (Deptrac blocks them).
+2. **ORM for writes only.** Aggregate repositories use the ORM. Listings, reports and dashboards use DBAL in the query handler.
+3. **`save()` = `persist` + `flush`, always inside `TransactionManager::run()`.** `flush` writes *all* dirty
+   entities, not just the repository's own: do not change an aggregate you are not going to save in the same use case.
+4. **Never keep an entity in a service property** (cache, "current user", memo). After `clear()` it becomes
+   detached and stale. Keep the ID and fetch it again. The same goes for `static`.
+5. **An error in `flush` closes the `EntityManager`.** Do not catch the exception to keep using repositories in the same request:
+   let it bubble up (it becomes an error response). The next request gets a new `EntityManager`. Always inject
+   `EntityManagerInterface` (a service the registry resets), and never keep the result of `getRepository()` in a static cache.
+6. **Rollback clears memory.** `DoctrineTransactionManager` calls `clear()` on rollback; do not reuse objects loaded
+   before the failure.
+7. **Write SQL on an ORM table: avoid it.** If unavoidable (seed, test, data fix), call `$entityManager->clear()` right
+   after in the same process, otherwise the identity map returns the old version (example in `src/Command/SeedCommand.php`).
+8. **Dates:** `utc_datetime` type (UTC, with microseconds). Never `datetimetz_immutable`, which loses the microseconds.
+9. **Parameters:** in `IN`, pass the strings (`$id->value`); for a single parameter, pass the value object with the explicit type
    (`setParameter('store', $storeId, StoreIdType::NAME)`).
-10. **Filhos de um agregado** (sem associação do ORM): o repositório sincroniza. Pai antes dos filhos (FK) e remoções antes
-    das inclusões, em `flush` separados. Modelos: `DoctrineUserRepository` e `DoctrineTeamRepository`.
-11. **Identidade é o `uuid`** (sem gerador). A PK física `id BIGSERIAL` não é mapeada; para ordenar por ela use query nativa
-    com `ResultSetMappingBuilder` (exemplo em `DoctrineTeamRepository::findByStore`).
-12. **Testes:** `tests/Functional/Runtime/OrmLongRunningTest` precisa ficar verde. Agregado com particularidade nova
-    (coleção filha, tipo novo) ganha um caso ali.
+10. **Children of an aggregate** (no ORM association): the repository synchronizes them. Parent before children (FK) and removals before
+    insertions, in separate `flush` calls. Models: `DoctrineUserRepository` and `DoctrineTeamRepository`.
+11. **Identity is the `uuid`** (no generator). The physical PK `id BIGSERIAL` is not mapped; to sort by it, use a native query
+    with `ResultSetMappingBuilder` (example in `DoctrineTeamRepository::findByStore`).
+12. **Tests:** `tests/Functional/Runtime/OrmLongRunningTest` must stay green. An aggregate with a new particularity
+    (child collection, new type) gets a case there.
 
-## Comandos
+## Commands
 
-`make test [filtro]`, `make stan`, `make deptrac`, `make cs-fix`, `make console <cmd>`, `make db-reset`,
-`make make-migration CreateActivateTables` (migration nova com nome descritivo; o nome da classe é a versão gravada no banco).
-Credenciais de dev (após `make go-hard`): `owner@vitrineia.test` / `vitrineia123` e `manager@vitrineia.test` / `vitrineia123`.
+`make test [filter]`, `make stan`, `make deptrac`, `make cs-fix`, `make console <cmd>`, `make db-reset`,
+`make make-migration CreateActivateTables` (new migration with a descriptive name; the class name is the version stored in the database).
+Dev credentials (after `make go-hard`): `owner@vitrineia.test` / `vitrineia123` and `manager@vitrineia.test` / `vitrineia123`.

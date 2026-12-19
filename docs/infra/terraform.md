@@ -32,7 +32,7 @@ Guide to setting up and operating v2 production without Laravel Forge. The decis
                    ├─ vitrineia-site-queue@<name>    (queue:work, optional)
                    ├─ Redis                          (127.0.0.1 only; cache for the Laravel sites)
                    └─ PostgreSQL 17                  (local socket only, peer auth, no password; one database per site)
-                          └─ vitrineia-db-backup.timer → daily pg_dump → S3 bucket (outside Hostinger)
+                          └─ vitrineia-db-backup.timer → daily pg_dump of every database → S3 bucket (outside Hostinger)
 ```
 
 The Laravel sites come from the `laravel_sites` variable and are described in section 6, "Laravel sites".
@@ -497,13 +497,18 @@ For a specific release, `sudo vitrineia-rollback 20261213T120000Z-abcdef123456` 
 
 Without a separate volume, **the external backup is what protects the data**. Configure `backup.env` before opening to users, and test the restore.
 
-- Daily at 03:30 (`backup_on_calendar`), `pg_dump -Fc` to `/var/backups/vitrineia` (7 days) and a copy to `BACKUP_REMOTE`. Use a bucket outside Hostinger and configure retention there (lifecycle rule, for example 30 days).
-- Before each deployment: `vitrineia-pre-deploy-<release>.dump` (14 days, local only).
+- Daily at 03:30 (`backup_on_calendar`), `pg_dump -Fc` of **every database on the VPS**: `vitrineia` and one per Laravel site in `laravel_sites` (`/etc/vitrineia/sites.list`). One file per database, `<database>-<timestamp>.dump`, in `/var/backups/vitrineia` (7 days) and a copy to `BACKUP_REMOTE`. Use a bucket outside Hostinger and configure retention there (lifecycle rule, for example 30 days).
+- If one database fails, the others are still dumped and sent; the unit ends as failed.
+- Before each VitrineIA deployment: `vitrineia-pre-deploy-<release>.dump` (14 days, local only). Laravel site deployments do not take one.
 - Without `backup.env`, the backup unit fails on purpose (it shows up in `systemctl --failed`).
 - Hostinger also backs up the entire VPS (check your plan's frequency in hPanel). Those backups help recover the machine, but they are in the same account: they do not replace the bucket.
 
 ```bash
-sudo vitrineia-db-backup
+sudo vitrineia-db-backup                       # every database
+```
+
+```bash
+sudo vitrineia-db-backup --database meusite    # one database
 ```
 
 ```bash
@@ -514,7 +519,7 @@ sudo vitrineia-db-restore --list-remote
 sudo vitrineia-db-restore --remote vitrineia-20261213T063000Z.dump
 ```
 
-or from a local file: `sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-pre-deploy-<release>.dump`. The restore asks for confirmation, takes a safety dump, stops the API and the worker, and brings everything back up at the end.
+or from a local file: `sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-pre-deploy-<release>.dump`. The database comes from the file name (`meusite-20261213T063000Z.dump` restores `meusite`); for a file with another name, pass `--database <name>`. The restore asks for confirmation and takes a safety dump of that database. For VitrineIA it stops the API and the worker; for a Laravel site it puts the site in maintenance mode (`artisan down`) and stops its queue. Everything comes back up at the end.
 
 ### Laravel sites
 

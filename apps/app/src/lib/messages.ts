@@ -20,6 +20,16 @@ export const ERROR_MESSAGES: Record<string, string> = {
   invitation_expired: "Este convite expirou. Peça um novo convite a quem convidou você.",
   invitation_not_pending: "Este convite não está mais disponível (já foi aceito ou revogado).",
   invitation_email_mismatch: "Este convite foi enviado para outro e-mail.",
+  integration_not_configured: "A conexão com a Nuvemshop ainda não está disponível.",
+  invalid_state: "O pedido de conexão expirou ou já foi usado. Comece de novo.",
+  authorization_failed: "A Nuvemshop não confirmou a autorização. Tente conectar de novo.",
+  missing_scopes:
+    "Para funcionar, a VitrineIA precisa ler clientes, pedidos e produtos. Conecte de novo e aceite as permissões.",
+  external_store_in_use:
+    "Esta loja da Nuvemshop já está conectada a outra loja da VitrineIA. Desconecte lá primeiro.",
+  different_external_store:
+    "Esta loja já tem dados de outra loja da Nuvemshop. Reconecte a mesma loja ou crie uma nova loja na VitrineIA.",
+  not_connected: "A loja não está conectada à Nuvemshop.",
   internal_error: "Algo deu errado do nosso lado. Tente novamente em instantes.",
   network_error: "Não foi possível falar com a VitrineIA. Verifique sua conexão e tente de novo.",
 };

@@ -23,6 +23,8 @@ tags:
   - name: Team
   - name: Invitations
   - name: Audit
+  - name: Integrations
+  - name: Webhooks
 
 paths:
   /health:
@@ -234,7 +236,7 @@ paths:
               properties:
                 intent: { type: string, enum: [login, link], default: login }
                 invitationToken: { type: string }
-                redirectTo: { type: string, description: Caminho relativo do front para onde voltar após o callback, ex. /dashboard }
+                redirectTo: { type: string, description: "Caminho relativo do front para onde voltar após o callback, ex. /dashboard" }
       responses:
         '200':
           description: URL de autorização
@@ -531,6 +533,221 @@ paths:
                     items: { $ref: '#/components/schemas/AuditEvent' }
                   meta: { $ref: '#/components/schemas/PageMeta' }
 
+  /api/stores/{storeId}/integrations/nuvemshop:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    get:
+      tags: [Integrations]
+      summary: State of the Nuvemshop connection (permission store.view)
+      responses:
+        '200':
+          description: OK. A store that never connected has status `not_connected`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StoreConnection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Integrations]
+      summary: Finish the OAuth flow and start the import (permission integration.manage)
+      description: |
+        Called by the dashboard page Nuvemshop redirects to. `state` works once, for 10 minutes, and only for the user
+        and store that started the flow (`invalid_state`, 400).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state]
+              properties:
+                code: { type: string, maxLength: 512 }
+                state: { type: string, maxLength: 512 }
+      responses:
+        '201':
+          description: Connected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StoreConnection' }
+        '400': { description: '`invalid_state`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/IntegrationConflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [Integrations]
+      summary: Disconnect and delete the access token (permission integration.manage)
+      description: Imported data stays. Safe to repeat.
+      responses:
+        '204': { description: Disconnected }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/stores/{storeId}/integrations/nuvemshop/authorization:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    post:
+      tags: [Integrations]
+      summary: Address where the merchant authorizes the app (permission integration.manage)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/IntegrationConflict' }
+
+  /api/stores/{storeId}/integrations/nuvemshop/synchronization:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    post:
+      tags: [Integrations]
+      summary: Synchronize now, or resume an import that failed (permission integration.manage)
+      responses:
+        '202': { description: Queued. Does nothing if an import is already running. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/IntegrationConflict' }
+
+  /api/stores/{storeId}/integrations/nuvemshop/data-requests:
+    parameters: [ { $ref: '#/components/parameters/StoreId' } ]
+    get:
+      tags: [Integrations]
+      summary: Shoppers who asked for a copy of their data (permission integration.manage)
+      responses:
+        '200':
+          description: OK, newest first, up to 100
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        customerId: { type: string, description: Customer id at Nuvemshop }
+                        requestedAt: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/stores/{storeId}/integrations/nuvemshop/data-requests/{requestId}:
+    parameters:
+      - { $ref: '#/components/parameters/StoreId' }
+      - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Integrations]
+      summary: Everything held about that shopper (permission integration.manage)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      customer: { type: [object, 'null'] }
+                      orders: { type: array, items: { type: object } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/webhooks/nuvemshop:
+    post:
+      tags: [Webhooks]
+      summary: Notice that a customer, an order or the app changed
+      description: Only queues the work. The current state is then fetched from Nuvemshop.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/NuvemshopSignature' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, event]
+              properties:
+                store_id: { type: integer }
+                event: { type: string, example: order/paid }
+                id: { type: integer }
+      responses:
+        '200': { description: Queued }
+        '400': { description: Malformed notice (`bad_request`) }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/webhooks/nuvemshop/store-redact:
+    post:
+      tags: [Webhooks]
+      summary: Privacy, erase everything about a store
+      description: Set in the Nuvemshop partner panel.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/NuvemshopSignature' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id]
+              properties:
+                store_id: { type: integer }
+      responses:
+        '200': { description: Queued }
+        '400': { description: Malformed notice (`bad_request`) }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/webhooks/nuvemshop/customers-redact:
+    post:
+      tags: [Webhooks]
+      summary: Privacy, erase a shopper and anonymize their orders
+      description: Set in the Nuvemshop partner panel.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/NuvemshopSignature' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, customer]
+              properties:
+                store_id: { type: integer }
+                customer: { type: object, required: [id], properties: { id: { type: integer } } }
+                orders_to_redact: { type: array, items: { type: integer } }
+      responses:
+        '200': { description: Queued }
+        '400': { description: Malformed notice (`bad_request`) }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/webhooks/nuvemshop/customers-data-request:
+    post:
+      tags: [Webhooks]
+      summary: Privacy, a shopper asked for a copy of their data
+      description: Set in the Nuvemshop partner panel. Shows up in the dashboard for the merchant to answer.
+      security: []
+      parameters: [ { $ref: '#/components/parameters/NuvemshopSignature' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, customer, data_request]
+              properties:
+                store_id: { type: integer }
+                customer: { type: object, required: [id], properties: { id: { type: integer } } }
+                data_request: { type: object, required: [id], properties: { id: { type: integer } } }
+      responses:
+        '200': { description: Queued }
+        '400': { description: Malformed notice (`bad_request`) }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
 security:
   - bearerAuth: []
 
@@ -548,7 +765,36 @@ components:
       required: true
       schema: { type: string, format: uuid }
 
+    NuvemshopSignature:
+      name: x-linkedstore-hmac-sha256
+      in: header
+      required: true
+      description: HMAC-SHA256 of the raw body, in hexadecimal, with the app's client secret
+      schema: { type: string }
+
   schemas:
+    StoreConnection:
+      type: object
+      properties:
+        status: { type: string, enum: [not_connected, connected, importing, synchronized, failed, disconnected] }
+        failureReason: { type: [string, 'null'], enum: [access_revoked, payment_required, provider_unavailable, null] }
+        disconnectReason: { type: [string, 'null'], enum: [merchant, uninstalled, null] }
+        externalStore:
+          type: [object, 'null']
+          properties:
+            id: { type: string }
+            name: { type: string }
+            url: { type: [string, 'null'], format: uri }
+        progress: { type: [integer, 'null'], minimum: 0, maximum: 100, description: Import progress; null when nothing is being imported }
+        counts:
+          type: object
+          properties:
+            customers: { type: integer }
+            products: { type: integer }
+            orders: { type: integer }
+        connectedAt: { type: [string, 'null'], format: date-time }
+        lastSynchronizedAt: { type: [string, 'null'], format: date-time }
+
     Role:
       type: string
       enum: [owner, manager]
@@ -706,6 +952,9 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     Conflict:
       description: Conflito de regra (`email_taken`, `last_owner`, `last_login_method`, `already_member`, `invitation_pending`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    IntegrationConflict:
+      description: Connection refused (`integration_not_configured`, `authorization_failed`, `missing_scopes`, `external_store_in_use`, `different_external_store`, `not_connected`)
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     Gone:
       description: Convite expirado/revogado (`invitation_expired`, `invitation_not_pending`)

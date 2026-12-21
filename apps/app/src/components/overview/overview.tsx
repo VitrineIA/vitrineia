@@ -89,6 +89,9 @@ export function Overview() {
             </CardHeader>
             <CardContent className="flex flex-wrap gap-3">
               <Button asChild variant="secondary">
+                <Link href="/configuracoes/integracoes">Conexão com a Nuvemshop</Link>
+              </Button>
+              <Button asChild variant="outline">
                 <Link href="/configuracoes/equipe">Ver equipe</Link>
               </Button>
               <Button asChild variant="outline">

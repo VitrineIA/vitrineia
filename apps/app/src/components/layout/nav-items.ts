@@ -63,6 +63,7 @@ export const SETTINGS_NAV: NavItem = {
   children: [
     { title: "Conta", href: "/configuracoes/conta" },
     { title: "Equipe", href: "/configuracoes/equipe" },
+    { title: "Integrações", href: "/configuracoes/integracoes" },
     {
       title: "Segurança e auditoria",
       href: "/configuracoes/seguranca",

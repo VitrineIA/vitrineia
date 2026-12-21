@@ -115,6 +115,31 @@ export interface Health {
   runtime: string;
 }
 
+export type ConnectionStatus =
+  "not_connected" | "connected" | "importing" | "synchronized" | "failed" | "disconnected";
+
+export type ConnectionFailureReason =
+  "access_revoked" | "payment_required" | "provider_unavailable";
+
+export interface StoreConnection {
+  status: ConnectionStatus;
+  failureReason: ConnectionFailureReason | null;
+  disconnectReason: "merchant" | "uninstalled" | null;
+  externalStore: { id: string; name: string; url: string | null } | null;
+  /** Import progress, 0 to 100. Null when nothing is being imported. */
+  progress: number | null;
+  counts: { customers: number; products: number; orders: number };
+  connectedAt: string | null;
+  lastSynchronizedAt: string | null;
+}
+
+/** A shopper asked for a copy of their data; the merchant answers. */
+export interface CustomerDataRequest {
+  id: string;
+  customerId: string;
+  requestedAt: string;
+}
+
 /** Códigos estáveis de `error.code` listados no contrato. */
 export type ApiErrorCode =
   | "validation_failed"
@@ -133,6 +158,13 @@ export type ApiErrorCode =
   | "invitation_expired"
   | "invitation_not_pending"
   | "invitation_email_mismatch"
+  | "integration_not_configured"
+  | "invalid_state"
+  | "authorization_failed"
+  | "missing_scopes"
+  | "external_store_in_use"
+  | "different_external_store"
+  | "not_connected"
   | "internal_error";
 
 /** Códigos gerados pelo próprio cliente (falha de rede, resposta fora do formato). */

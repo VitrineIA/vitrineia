@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="Modules\Integration\Domain\ImportRun" table="integration_import_runs">
+        <id name="id" type="integration_import_run_id" column="uuid"/>
+        <field name="connectionId" type="integration_connection_id" column="connection_uuid"/>
+        <field name="storeId" type="store_id" column="store_uuid"/>
+        <field name="mode" type="string" length="20" enum-type="Modules\Integration\Domain\ValueObject\ImportMode"/>
+        <field name="status" type="string" length="20" enum-type="Modules\Integration\Domain\ValueObject\ImportStatus"/>
+        <field name="stage" type="string" length="20" enum-type="Modules\Integration\Domain\ValueObject\ImportStage"/>
+        <field name="periodStart" type="utc_datetime" column="period_start"/>
+        <field name="periodEnd" type="utc_datetime" column="period_end"/>
+        <field name="windowStart" type="utc_datetime" column="window_start"/>
+        <field name="windowEnd" type="utc_datetime" column="window_end"/>
+        <field name="page" type="integer"/>
+        <field name="step" type="integer"/>
+        <field name="attempts" type="integer"/>
+        <field name="startedAt" type="utc_datetime" column="started_at"/>
+        <field name="finishedAt" type="utc_datetime" column="finished_at" nullable="true"/>
+        <field name="updatedAt" type="utc_datetime" column="updated_at"/>
+    </entity>
+</doctrine-mapping>

@@ -35,6 +35,7 @@ apps/core/
 │   │   │   ├── Security/        # JWT authenticator, voters, Google OIDC
 │   │   │   └── Services/        # Implementations (hasher, mailer, tokens)
 │   │   └── Presentation/Http/   # Actions (one invokable controller per route) + Presenters
+│   ├── Integration/             # Nuvemshop: connection, import, webhooks, data mirror (ADR 0014)
 │   └── Store/                   # Stores (tenant)
 └── tests/
     ├── Unit/<Module>/           # Domain and application, no framework

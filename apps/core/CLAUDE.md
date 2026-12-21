@@ -10,6 +10,7 @@ modules/
   Shared/   Shared Kernel: Identity, AggregateRoot, DomainEvent, buses, TransactionManager, JsonResponder, ConnectionGuard
   IAM/      users, sessions (JWT + rotating refresh), Google OIDC, teams, invitations, permissions, audit
   Store/    the store (tenant). Creates the store; IAM reacts to the integration event and creates the team with the Owner
+  Integration/ connection to Nuvemshop: OAuth, encrypted token, import, webhooks and the mirror of customers, orders and products (ADR 0014)
 src/        Kernel and commands that orchestrate several modules (e.g. app:seed)
 tests/      Unit (domain, no database) and Functional (end-to-end HTTP, test database)
 ```

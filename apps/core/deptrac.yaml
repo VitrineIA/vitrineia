@@ -51,6 +51,21 @@ deptrac:
     - name: StorePresentation
       collectors: [{ type: classLike, value: '^Modules\\Store\\Presentation\\.*' }]
 
+    # Integration
+    - name: IntegrationDomain
+      collectors: [{ type: classLike, value: '^Modules\\Integration\\Domain\\.*' }]
+    - name: IntegrationApplication
+      collectors: [{ type: classLike, value: '^Modules\\Integration\\Application\\.*' }]
+    - name: IntegrationInfrastructure
+      collectors:
+        - type: bool
+          must: [{ type: classLike, value: '^Modules\\Integration\\Infrastructure\\.*' }]
+          must_not: [{ type: classLike, value: '^Modules\\Integration\\Infrastructure\\IntegrationEvent\\.*$' }]
+    - name: IntegrationPublic
+      collectors: [{ type: classLike, value: '^Modules\\Integration\\Infrastructure\\IntegrationEvent\\.*$' }]
+    - name: IntegrationPresentation
+      collectors: [{ type: classLike, value: '^Modules\\Integration\\Presentation\\.*' }]
+
   ruleset:
     Framework: ~
     SharedDomain: ~
@@ -69,3 +84,9 @@ deptrac:
     StoreInfrastructure: [StoreDomain, StoreApplication, StoreIntegration, SharedDomain, SharedApplication, SharedInfrastructure, IAMIntegration, Framework]
     StoreIntegration: [StoreDomain, SharedDomain, Framework]
     StorePresentation: [StoreApplication, StoreDomain, SharedDomain, SharedApplication, SharedPresentation, Framework]
+
+    IntegrationDomain: [SharedDomain]
+    IntegrationApplication: [IntegrationDomain, SharedDomain, SharedApplication, Framework]
+    IntegrationInfrastructure: [IntegrationDomain, IntegrationApplication, IntegrationPublic, SharedDomain, SharedApplication, SharedInfrastructure, Framework]
+    IntegrationPublic: ~
+    IntegrationPresentation: [IntegrationApplication, IntegrationDomain, IntegrationInfrastructure, SharedDomain, SharedApplication, SharedPresentation, Framework]

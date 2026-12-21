@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="Modules\Integration\Domain\StoreConnection" table="integration_connections">
+        <id name="id" type="integration_connection_id" column="uuid"/>
+        <field name="storeId" type="store_id" column="store_uuid" unique="true"/>
+        <field name="platform" type="string" length="32"/>
+        <field name="externalStoreId" type="string" length="32" column="external_store_id"/>
+        <field name="externalStoreName" type="string" length="255" column="external_store_name"/>
+        <field name="externalStoreUrl" type="string" length="255" column="external_store_url" nullable="true"/>
+        <field name="externalCreatedAt" type="utc_datetime" column="external_created_at"/>
+        <field name="encryptedToken" type="text" column="encrypted_token" nullable="true"/>
+        <field name="status" type="string" length="20" enum-type="Modules\Integration\Domain\ValueObject\ConnectionStatus"/>
+        <field name="failureReason" type="string" length="32" column="failure_reason" nullable="true" enum-type="Modules\Integration\Domain\ValueObject\FailureReason"/>
+        <field name="disconnectReason" type="string" length="32" column="disconnect_reason" nullable="true" enum-type="Modules\Integration\Domain\ValueObject\DisconnectReason"/>
+        <field name="connectedBy" type="guid" column="connected_by"/>
+        <field name="connectedAt" type="utc_datetime" column="connected_at"/>
+        <field name="lastSynchronizedAt" type="utc_datetime" column="last_synchronized_at" nullable="true"/>
+        <field name="disconnectedAt" type="utc_datetime" column="disconnected_at" nullable="true"/>
+        <field name="updatedAt" type="utc_datetime" column="updated_at"/>
+    </entity>
+</doctrine-mapping>

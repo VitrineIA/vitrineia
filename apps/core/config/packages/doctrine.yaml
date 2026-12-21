@@ -10,6 +10,8 @@ doctrine:
             store_id: Modules\Shared\Infrastructure\Persistence\Doctrine\Type\StoreIdType
             user_id: Modules\IAM\Infrastructure\Persistence\Doctrine\Type\UserIdType
             invitation_id: Modules\IAM\Infrastructure\Persistence\Doctrine\Type\InvitationIdType
+            integration_connection_id: Modules\Integration\Infrastructure\Persistence\Doctrine\Type\ConnectionIdType
+            integration_import_run_id: Modules\Integration\Infrastructure\Persistence\Doctrine\Type\ImportRunIdType
             hashed_password: Modules\IAM\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
 
     # ORM só no lado de escrita (agregados). Leituras/listagens usam DBAL. Regras: ADR 0007.
@@ -30,6 +32,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/modules/Store/Infrastructure/Persistence/Doctrine/mapping'
                 prefix: 'Modules\Store\Domain'
+            Integration:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/modules/Integration/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'Modules\Integration\Domain'
 
 when@test:
     doctrine:

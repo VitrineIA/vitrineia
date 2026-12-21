@@ -38,10 +38,10 @@ services:
       retries: 10
       start_period: 10s
 
-  # Consumidor da fila (e-mails e eventos assíncronos)
+  # Queue consumer: e-mails (async) first, then imports and webhooks (integration)
   messenger:
     <<: *core
-    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M", "-vv"]
+    command: ["php", "bin/console", "messenger:consume", "async", "integration", "--time-limit=3600", "--memory-limit=256M", "-vv"]
     restart: unless-stopped
     profiles: ["workers"]
 

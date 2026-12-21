@@ -27,6 +27,7 @@ services:
             - '../modules/*/Application/View/'
             - '../modules/*/Application/Port/'
             - '../modules/*/Infrastructure/IntegrationEvent/'
+            - '../modules/*/Infrastructure/Messaging/Message/'
             - '../modules/*/Infrastructure/Integration/Dto/'
 
     # Handlers ficam dentro de Command/ e Query/, então são reincluídos aqui.
@@ -38,6 +39,11 @@ services:
         resource: '../modules/Store/Application/Command/*Handler.php'
     Modules\Store\Application\Query\:
         resource: '../modules/Store/Application/Query/*Handler.php'
+
+    Modules\Integration\Application\Command\:
+        resource: '../modules/Integration/Application/Command/*Handler.php'
+    Modules\Integration\Application\Query\:
+        resource: '../modules/Integration/Application/Query/*Handler.php'
 
     # Shared Kernel: portas e adaptadores
     Modules\Shared\Domain\Clock: '@Modules\Shared\Infrastructure\SystemClock'
@@ -64,6 +70,16 @@ services:
     Modules\Store\Domain\Repository\StoreRepository: '@Modules\Store\Infrastructure\Persistence\DoctrineStoreRepository'
     Modules\Store\Application\Port\UserDirectory: '@Modules\Store\Infrastructure\Integration\UserDirectoryAdapter'
 
+    # Integration
+    Modules\Integration\Domain\Repository\StoreConnectionRepository: '@Modules\Integration\Infrastructure\Persistence\DoctrineStoreConnectionRepository'
+    Modules\Integration\Domain\Repository\ImportRunRepository: '@Modules\Integration\Infrastructure\Persistence\DoctrineImportRunRepository'
+    Modules\Integration\Application\Port\EcommercePlatform: '@Modules\Integration\Infrastructure\Services\NuvemshopClient'
+    Modules\Integration\Application\Port\TokenCipher: '@Modules\Integration\Infrastructure\Services\SodiumTokenCipher'
+    Modules\Integration\Application\Port\AuthorizationStates: '@Modules\Integration\Infrastructure\Services\DbalAuthorizationStates'
+    Modules\Integration\Application\Port\CommerceMirror: '@Modules\Integration\Infrastructure\Services\DbalCommerceMirror'
+    Modules\Integration\Application\Port\DataRequests: '@Modules\Integration\Infrastructure\Services\DbalDataRequests'
+    Modules\Integration\Application\Port\IntegrationQueue: '@Modules\Integration\Infrastructure\Messaging\MessengerIntegrationQueue'
+
 when@test:
     services:
         _defaults:
@@ -73,6 +89,11 @@ when@test:
         Tests\Support\FakeGoogleIdentityProvider:
             public: true
         Modules\IAM\Application\Port\GoogleIdentityProvider: '@Tests\Support\FakeGoogleIdentityProvider'
+        Tests\Support\FakeNuvemshop:
+            public: true
+        Modules\Integration\Application\Port\EcommercePlatform: '@Tests\Support\FakeNuvemshop'
+        Tests\Support\InterruptionRecorder:
+            public: true
         Tests\Support\FrozenClock:
             public: true
         # Rate limiter com uma pasta por processo do paratest (TEST_TOKEN): numa pasta só,

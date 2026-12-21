@@ -31,7 +31,9 @@ abstract class ApiTestCase extends WebTestCase
         $limiterCache->clear();
         $this->connection()->executeStatement(
             'TRUNCATE iam_users, iam_external_identities, iam_memberships, iam_invitations, iam_one_time_tokens,
-             iam_refresh_tokens, iam_oauth_states, iam_audit_events, store_stores RESTART IDENTITY CASCADE',
+             iam_refresh_tokens, iam_oauth_states, iam_audit_events, store_stores,
+             integration_connections, integration_import_runs, integration_authorization_states, integration_customers,
+             integration_products, integration_orders, integration_erased_customers, integration_data_requests RESTART IDENTITY CASCADE',
         );
     }
 

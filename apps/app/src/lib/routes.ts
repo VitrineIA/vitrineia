@@ -6,3 +6,5 @@ export const DASHBOARD_HOME = "/painel";
 
 /** Entrada do Activate: `/activate` leva para cá. */
 export const ACTIVATE_HOME = "/activate/oportunidades";
+
+export const INTEGRATIONS_PATH = "/configuracoes/integracoes";

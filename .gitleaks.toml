@@ -34,7 +34,7 @@ keywords = ["."]
 [[allowlists]]
 description = "Valores fictícios de teste e de desenvolvimento local"
 paths = [
-  '''^apps/core/\.env(?:\.test)?$''',
+  '''^apps/core/\.env(?:\.test|\.dev)?$''',
   '''^apps/core/tests/''',
   '''^apps/app/src/.*\.test\.tsx?$''',
 ]

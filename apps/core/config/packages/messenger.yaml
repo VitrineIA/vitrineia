@@ -20,6 +20,16 @@ framework:
                     max_retries: 5
                     delay: 2000
                     multiplier: 3
+            # Imports and webhooks. Separate, and consumed after `async`, so that a long import does not delay e-mails.
+            integration:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    use_notify: false
+                    queue_name: integration
+                retry_strategy:
+                    max_retries: 5
+                    delay: 2000
+                    multiplier: 3
             failed:
                 dsn: 'doctrine://default?queue_name=failed'
                 options:
@@ -28,9 +38,12 @@ framework:
 
         routing:
             Symfony\Component\Mailer\Messenger\SendEmailMessage: async
+            Modules\Integration\Infrastructure\Messaging\Message\IntegrationMessage: integration
 
 when@test:
     framework:
         messenger:
             transports:
                 async: 'sync://'
+                # Tests decide when the queue runs (ApiTestCase::drainIntegrationQueue).
+                integration: 'in-memory://'

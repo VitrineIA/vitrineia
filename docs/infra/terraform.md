@@ -27,7 +27,8 @@ Guide to setting up and operating v2 production without Laravel Forge. The decis
                    │    ├─ vitrineia.app ─────────► 127.0.0.1:3000  vitrineia-app.service      (node server.js)
                    │    ├─ www.vitrineia.app ─────► 301 to vitrineia.app
                    │    └─ api.vitrineia.app ─────► 127.0.0.1:8000  vitrineia-core.service     (php + Swoole)
-                   ├─ vitrineia-messenger.service   (messenger:consume async)
+                   ├─ vitrineia-messenger.service   (messenger:consume async integration)
+                   ├─ vitrineia-integration-reconcile.timer → hourly integration:reconcile (connected stores)
                    │    └─ <Laravel site> ────────► PHP-FPM 8.5  pool site-<name>     (/srv/sites/<name>)
                    ├─ vitrineia-site-queue@<name>    (queue:work, optional)
                    ├─ Redis                          (127.0.0.1 only; cache for the Laravel sites)
@@ -44,7 +45,7 @@ The Laravel sites come from the `laravel_sites` variable and are described in se
 | `infra/terraform/` | Terraform configuration: what exists in the Hostinger account |
 | `infra/host/post-install.sh.tftpl` | Script that prepares the VPS (Hostinger's "cloud-init") |
 | `infra/host/bin/` | Scripts that live on the VPS: `vitrineia-bootstrap`, `-deploy`, `-rollback`, `-db-backup`, `-db-restore`, `-status` |
-| `infra/host/systemd/` | Units: `vitrineia-core`, `vitrineia-app`, `vitrineia-messenger`, backup (service + timer) |
+| `infra/host/systemd/` | Units: `vitrineia-core`, `vitrineia-app`, `vitrineia-messenger`, backup and store reconciliation (service + timer) |
 | `infra/host/caddy/`, `infra/host/config/` | Caddyfile, PHP, SSH, PostgreSQL |
 | `infra/env/*.env.example` | Templates for the secrets (the real `.env` files stay out of Git) |
 | `infra/scripts/` | `catalog.sh` (queries the API), `bootstrap.sh` (imported VPS), `push-env.sh` (secrets), `sync-host.sh` (reapplies `infra/host`) |
@@ -232,6 +233,7 @@ That is why `main.tf` ignores changes to the VPS plan, data center, system and s
 | `APP_SECRET`, `JWT_SECRET` | Symfony and tokens | `infra/env/core.env` |
 | Production SMTP | Emails (verification, invitation, password) | `MAILER_DSN`, `MAILER_FROM` |
 | Production Google OAuth | Login with Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Nuvemshop app | Store connection ([setup](../architecture/nuvemshop.md)) | `NUVEMSHOP_APP_ID`, `NUVEMSHOP_CLIENT_SECRET`, `INTEGRATION_ENCRYPTION_KEY` |
 | S3-compatible bucket **outside Hostinger** + key | Off-VPS backup | `infra/env/backup.env` |
 
 **What incurs charges:**

@@ -6,25 +6,27 @@ locals {
   # Arquivos copiados para a VPS pelo post-install script. Ficam em infra/host para que
   # possam ser lidos, testados e reaplicados (make infra-sync-host) sem recriar a VPS.
   host_files = {
-    "/usr/local/sbin/vitrineia-deploy"                      = { path = "bin/vitrineia-deploy", mode = "0755" }
-    "/usr/local/sbin/vitrineia-rollback"                    = { path = "bin/vitrineia-rollback", mode = "0755" }
-    "/usr/local/sbin/vitrineia-db-backup"                   = { path = "bin/vitrineia-db-backup", mode = "0755" }
-    "/usr/local/sbin/vitrineia-db-restore"                  = { path = "bin/vitrineia-db-restore", mode = "0755" }
-    "/usr/local/sbin/vitrineia-setup-postgres"              = { path = "bin/vitrineia-setup-postgres", mode = "0755" }
-    "/usr/local/sbin/vitrineia-status"                      = { path = "bin/vitrineia-status", mode = "0755" }
-    "/usr/local/sbin/vitrineia-setup-sites"                 = { path = "bin/vitrineia-setup-sites", mode = "0755" }
-    "/usr/local/sbin/vitrineia-site-deploy"                 = { path = "bin/vitrineia-site-deploy", mode = "0755" }
-    "/usr/local/sbin/vitrineia-setup-firewall"              = { path = "bin/vitrineia-setup-firewall", mode = "0755" }
-    "/etc/systemd/system/vitrineia-site-queue@.service"     = { path = "systemd/vitrineia-site-queue@.service", mode = "0644" }
-    "/etc/systemd/system/vitrineia-core.service"            = { path = "systemd/vitrineia-core.service", mode = "0644" }
-    "/etc/systemd/system/vitrineia-app.service"             = { path = "systemd/vitrineia-app.service", mode = "0644" }
-    "/etc/systemd/system/vitrineia-messenger.service"       = { path = "systemd/vitrineia-messenger.service", mode = "0644" }
-    "/etc/systemd/system/vitrineia-db-backup.service"       = { path = "systemd/vitrineia-db-backup.service", mode = "0644" }
-    "/etc/sudoers.d/vitrineia-deploy"                       = { path = "sudoers/vitrineia-deploy", mode = "0440" }
-    "/etc/php/8.4/cli/conf.d/99-vitrineia.ini"              = { path = "config/99-vitrineia.ini", mode = "0644" }
-    "/etc/ssh/sshd_config.d/10-vitrineia.conf"              = { path = "config/sshd-vitrineia.conf", mode = "0644" }
-    "/etc/postgresql-common/createcluster.d/vitrineia.conf" = { path = "config/createcluster-vitrineia.conf", mode = "0644" }
-    "/etc/vitrineia/postgresql-vitrineia.conf"              = { path = "config/postgresql-vitrineia.conf", mode = "0644" }
+    "/usr/local/sbin/vitrineia-deploy"                            = { path = "bin/vitrineia-deploy", mode = "0755" }
+    "/usr/local/sbin/vitrineia-rollback"                          = { path = "bin/vitrineia-rollback", mode = "0755" }
+    "/usr/local/sbin/vitrineia-db-backup"                         = { path = "bin/vitrineia-db-backup", mode = "0755" }
+    "/usr/local/sbin/vitrineia-db-restore"                        = { path = "bin/vitrineia-db-restore", mode = "0755" }
+    "/usr/local/sbin/vitrineia-setup-postgres"                    = { path = "bin/vitrineia-setup-postgres", mode = "0755" }
+    "/usr/local/sbin/vitrineia-status"                            = { path = "bin/vitrineia-status", mode = "0755" }
+    "/usr/local/sbin/vitrineia-setup-sites"                       = { path = "bin/vitrineia-setup-sites", mode = "0755" }
+    "/usr/local/sbin/vitrineia-site-deploy"                       = { path = "bin/vitrineia-site-deploy", mode = "0755" }
+    "/usr/local/sbin/vitrineia-setup-firewall"                    = { path = "bin/vitrineia-setup-firewall", mode = "0755" }
+    "/etc/systemd/system/vitrineia-site-queue@.service"           = { path = "systemd/vitrineia-site-queue@.service", mode = "0644" }
+    "/etc/systemd/system/vitrineia-core.service"                  = { path = "systemd/vitrineia-core.service", mode = "0644" }
+    "/etc/systemd/system/vitrineia-app.service"                   = { path = "systemd/vitrineia-app.service", mode = "0644" }
+    "/etc/systemd/system/vitrineia-messenger.service"             = { path = "systemd/vitrineia-messenger.service", mode = "0644" }
+    "/etc/systemd/system/vitrineia-db-backup.service"             = { path = "systemd/vitrineia-db-backup.service", mode = "0644" }
+    "/etc/systemd/system/vitrineia-integration-reconcile.service" = { path = "systemd/vitrineia-integration-reconcile.service", mode = "0644" }
+    "/etc/systemd/system/vitrineia-integration-reconcile.timer"   = { path = "systemd/vitrineia-integration-reconcile.timer", mode = "0644" }
+    "/etc/sudoers.d/vitrineia-deploy"                             = { path = "sudoers/vitrineia-deploy", mode = "0440" }
+    "/etc/php/8.4/cli/conf.d/99-vitrineia.ini"                    = { path = "config/99-vitrineia.ini", mode = "0644" }
+    "/etc/ssh/sshd_config.d/10-vitrineia.conf"                    = { path = "config/sshd-vitrineia.conf", mode = "0644" }
+    "/etc/postgresql-common/createcluster.d/vitrineia.conf"       = { path = "config/createcluster-vitrineia.conf", mode = "0644" }
+    "/etc/vitrineia/postgresql-vitrineia.conf"                    = { path = "config/postgresql-vitrineia.conf", mode = "0644" }
   }
 
   # Faixas em que o Caddy confia como proxy (para ler o IP do visitante em CF-Connecting-IP).

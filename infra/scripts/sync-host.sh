@@ -40,6 +40,7 @@ caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl re
 systemctl reload postgresql@17-main
 /usr/local/sbin/vitrineia-setup-sites
 systemctl restart vitrineia-db-backup.timer
+systemctl enable --now vitrineia-integration-reconcile.timer
 echo "Arquivos aplicados. Reinicie os apps se mudou runtime.env: sudo systemctl restart vitrineia-core vitrineia-messenger vitrineia-app"
 REMOTE
 

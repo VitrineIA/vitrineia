@@ -229,3 +229,40 @@ jobs:
           # O Caddyfile confia nas mesmas faixas como proxy.
           grep -q 'trusted_proxies static 173.245.48.0/20 ' /tmp/rootfs/etc/caddy/Caddyfile
           grep -q 'client_ip_headers CF-Connecting-IP' /tmp/rootfs/etc/caddy/Caddyfile
+
+      - name: Backup (um dump por banco, envio ao bucket)
+        run: |
+          # pg_dump e rclone falsos: o runuser grava o nome do banco; FAIL_DATABASE simula falha.
+          mkdir -p /tmp/fakebin
+          printf '#!/bin/sh\nfor arg; do database="$arg"; done\n[ "$database" = "$FAIL_DATABASE" ] && exit 1\necho "dump de $database"\n' > /tmp/fakebin/runuser
+          printf '#!/bin/sh\necho "rclone $*" >> /tmp/rclone.log\n' > /tmp/fakebin/rclone
+          chmod +x /tmp/fakebin/runuser /tmp/fakebin/rclone
+          sudo cp /tmp/rootfs/etc/vitrineia/sites.list /etc/vitrineia/
+          backup() { sudo env PATH="/tmp/fakebin:$PATH" FAIL_DATABASE="${FAIL_DATABASE:-}" /usr/local/sbin/vitrineia-db-backup "$@"; }
+          dumps() { sudo find /var/backups/vitrineia -name "$1" | wc -l; }
+
+          backup --local-only
+          test "$(dumps 'vitrineia-manual-*.dump')" = 1
+          test "$(dumps 'demo-manual-*.dump')" = 1
+
+          backup --local-only --database vitrineia --label pre-deploy-20261213T120000Z-abc1234
+          test "$(dumps 'vitrineia-pre-deploy-20261213T120000Z-abc1234.dump')" = 1
+          test "$(dumps '*-pre-deploy-*.dump')" = 1
+          if backup --local-only --database inexistente; then echo 'banco desconhecido aceito'; exit 1; fi
+
+          # Sem backup.env: dumps locais feitos, saída 2 (a unit fica failed).
+          status=0; backup --label scheduled || status=$?
+          test "$status" = 2
+          test "$(dumps 'demo-2*.dump')" = 1
+
+          printf 'BACKUP_REMOTE=offsite:bucket/production\n' | sudo tee /etc/vitrineia/backup.env > /dev/null
+          sleep 1; backup --label scheduled
+          test "$(grep -c 'offsite:bucket/production/' /tmp/rclone.log)" = 2
+          grep -q '/demo-2.*\.dump' /tmp/rclone.log
+
+          # Falha num banco não impede os outros; saída 1 no fim.
+          sleep 1; status=0; FAIL_DATABASE=demo backup --label scheduled || status=$?
+          test "$status" = 1
+          test "$(dumps 'vitrineia-2*.dump')" = 3
+          test "$(dumps 'demo-2*.dump')" = 2
+          test "$(dumps '*.partial')" = 0

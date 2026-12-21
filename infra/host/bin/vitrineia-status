@@ -17,8 +17,10 @@ echo "== Health"
 echo "core: $(curl -s --max-time 3 "http://127.0.0.1:${VITRINEIA_CORE_PORT}/health" || echo 'sem resposta')"
 echo "app:  HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${VITRINEIA_APP_PORT}/" || echo 'sem resposta')"
 echo
-echo "== Backups locais (últimos 5)"
-ls -1t /var/backups/vitrineia/*.dump 2>/dev/null | head -5
+echo "== Backups locais (último agendado de cada banco)"
+for database in vitrineia $(awk 'NF { print $1 }' /etc/vitrineia/sites.list 2>/dev/null); do
+  printf '%-12s %s\n' "$database" "$(ls -1t /var/backups/vitrineia/"$database"-2*.dump 2>/dev/null | head -1 || true)"
+done
 echo
 echo "== Timer de backup"
 systemctl --no-pager list-timers vitrineia-db-backup.timer

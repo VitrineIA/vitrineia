@@ -15,5 +15,5 @@ The Hostinger VPS (ADR 0011) also serves other Laravel sites that used to be on 
 
 ## Consequences
 - The processes (Swoole, Next.js, PHP-FPM, PostgreSQL) share 1 vCPU and 4 GB. On-demand PHP-FPM uses no memory without traffic. If it gets tight, upgrade the plan in hPanel.
-- A server problem takes down all sites; backups need to cover all databases (`vitrineia-db-backup` covers only VitrineIA's for now).
+- A server problem takes down all sites; backups need to cover all databases (`vitrineia-db-backup` dumps VitrineIA's and every site's, issue #59).
 - The frontend build of the Laravel sites runs on the VPS (npm). It is simple and good enough while builds are small; if it becomes heavy, it moves to each repository's CI.

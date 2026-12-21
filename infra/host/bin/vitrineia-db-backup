@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Dump do banco (pg_dump -Fc) em /var/backups/vitrineia e, se configurado, cópia para fora da VPS.
+# Dump (pg_dump -Fc) dos bancos da VPS em /var/backups/vitrineia e, se configurado,
+# cópia para fora da VPS. Bancos: vitrineia e um por site de /etc/vitrineia/sites.list.
 #
-#   sudo vitrineia-db-backup                       # local + bucket
-#   sudo vitrineia-db-backup --local-only --label X
+#   sudo vitrineia-db-backup                                  # todos os bancos, local + bucket
+#   sudo vitrineia-db-backup --database meusite              # um banco só
+#   sudo vitrineia-db-backup --local-only --database vitrineia --label X
+#
+# Arquivos: <banco>-<timestamp>.dump (agendado), <banco>-<label>-<timestamp>.dump,
+# <banco>-pre-deploy-<release>.dump.
 #
 # Destino externo: /etc/vitrineia/backup.env (root, 0600), formato rclone, por exemplo:
 #   RCLONE_CONFIG_OFFSITE_TYPE=s3
@@ -13,43 +18,77 @@
 #   BACKUP_REMOTE=offsite:vitrineia-backups/production
 set -Eeuo pipefail
 
+sites_list=/etc/vitrineia/sites.list
+known_databases() {
+  echo vitrineia
+  [ -f "$sites_list" ] && awk 'NF { print $1 }' "$sites_list"
+  return 0
+}
+
 local_only=false
 label="manual"
+database=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --local-only) local_only=true ;;
     --label) label="$2"; shift ;;
+    --database) database="$2"; shift ;;
     *) echo "Argumento desconhecido: $1" >&2; exit 64 ;;
   esac
   shift
 done
 [[ "$label" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Label inválido" >&2; exit 64; }
 
+if [ -n "$database" ]; then
+  grep -qxF -- "$database" <<<"$(known_databases)" || { echo "Banco desconhecido: $database (bancos: $(known_databases | xargs))" >&2; exit 64; }
+  databases=("$database")
+else
+  mapfile -t databases < <(known_databases)
+fi
+
 backup_directory=/var/backups/vitrineia
 install -d -m 0700 "$backup_directory"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-file="$backup_directory/vitrineia-${label}-${timestamp}.dump"
-[ "$label" = "scheduled" ] && file="$backup_directory/vitrineia-${timestamp}.dump"
-[[ "$label" == pre-deploy-* ]] && file="$backup_directory/vitrineia-${label}.dump"
 
-runuser -u postgres -- pg_dump --format=custom --compress=6 vitrineia > "$file.partial"
-mv "$file.partial" "$file"
-chmod 0600 "$file"
-echo "Backup local: $file ($(du -h "$file" | cut -f1))"
+files=()
+failed=()
+for name in "${databases[@]}"; do
+  file="$backup_directory/${name}-${label}-${timestamp}.dump"
+  [ "$label" = "scheduled" ] && file="$backup_directory/${name}-${timestamp}.dump"
+  [[ "$label" == pre-deploy-* ]] && file="$backup_directory/${name}-${label}.dump"
 
-# Retenção local dos backups agendados: 7 dias
-find "$backup_directory" -maxdepth 1 -name 'vitrineia-2*.dump' -mtime +7 -delete
+  if runuser -u postgres -- pg_dump --format=custom --compress=6 "$name" > "$file.partial"; then
+    mv "$file.partial" "$file"
+    chmod 0600 "$file"
+    echo "Backup local: $file ($(du -h "$file" | cut -f1))"
+    files+=("$file")
+  else
+    rm -f "$file.partial"
+    echo "ERRO: pg_dump do banco $name falhou" >&2
+    failed+=("$name")
+  fi
 
-if [ "$local_only" = true ]; then exit 0; fi
+  # Retenção local dos backups agendados: 7 dias
+  find "$backup_directory" -maxdepth 1 -name "${name}-2*.dump" -mtime +7 -delete
+done
 
-if [ ! -f /etc/vitrineia/backup.env ]; then
-  echo "AVISO: /etc/vitrineia/backup.env não existe; o backup ficou só na VPS." >&2
-  exit 2
+if [ "$local_only" = false ] && [ "${#files[@]}" -gt 0 ]; then
+  if [ ! -f /etc/vitrineia/backup.env ]; then
+    echo "AVISO: /etc/vitrineia/backup.env não existe; o backup ficou só na VPS." >&2
+    exit 2
+  fi
+  set -a
+  # shellcheck source=/dev/null
+  . /etc/vitrineia/backup.env
+  set +a
+  : "${BACKUP_REMOTE:?Defina BACKUP_REMOTE em /etc/vitrineia/backup.env}"
+  for file in "${files[@]}"; do
+    rclone copy --no-traverse "$file" "$BACKUP_REMOTE/"
+    echo "Backup enviado para $BACKUP_REMOTE/$(basename "$file")"
+  done
 fi
-set -a
-# shellcheck source=/dev/null
-. /etc/vitrineia/backup.env
-set +a
-: "${BACKUP_REMOTE:?Defina BACKUP_REMOTE em /etc/vitrineia/backup.env}"
-rclone copy --no-traverse "$file" "$BACKUP_REMOTE/"
-echo "Backup enviado para $BACKUP_REMOTE/$(basename "$file")"
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "Falharam: ${failed[*]}" >&2
+  exit 1
+fi

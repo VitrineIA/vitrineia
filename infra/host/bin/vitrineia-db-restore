@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
-# Restaura o banco a partir de um dump. Para a API e o worker durante a restauração
-# e faz antes um backup de segurança do estado atual.
+# Restaura um banco da VPS a partir de um dump e faz antes um backup de segurança do
+# estado atual. O banco vem do nome do arquivo (<banco>-...dump) ou de --database.
+# VitrineIA: para a API e o worker durante a restauração. Site Laravel: modo de
+# manutenção e fila parada.
 #
 #   sudo vitrineia-db-restore /var/backups/vitrineia/vitrineia-20261213T063000Z.dump
-#   sudo vitrineia-db-restore --remote vitrineia-20261213T063000Z.dump   # baixa do bucket
+#   sudo vitrineia-db-restore --remote meusite-20261213T063000Z.dump   # baixa do bucket
+#   sudo vitrineia-db-restore --database meusite /caminho/outro-nome.dump
 #   sudo vitrineia-db-restore --list-remote
 set -Eeuo pipefail
+
+sites_list=/etc/vitrineia/sites.list
+known_databases() {
+  echo vitrineia
+  [ -f "$sites_list" ] && awk 'NF { print $1 }' "$sites_list"
+  return 0
+}
 
 load_remote() {
   set -a
@@ -15,26 +25,58 @@ load_remote() {
   : "${BACKUP_REMOTE:?Defina BACKUP_REMOTE em /etc/vitrineia/backup.env}"
 }
 
-case "${1:-}" in
-  --list-remote) load_remote; rclone lsl "$BACKUP_REMOTE/"; exit 0 ;;
-  --remote)
-    load_remote
-    name="${2:?Informe o nome do arquivo no bucket}"
-    [[ "$name" =~ ^[A-Za-z0-9._-]+\.dump$ ]] || { echo "Nome inválido" >&2; exit 64; }
-    file="/var/backups/vitrineia/restore-$name"
-    rclone copyto "$BACKUP_REMOTE/$name" "$file"
-    ;;
-  "") echo "Uso: vitrineia-db-restore <arquivo.dump> | --remote <nome.dump> | --list-remote" >&2; exit 64 ;;
-  *) file="$1" ;;
-esac
-[ -f "$file" ] || { echo "Arquivo não encontrado: $file" >&2; exit 1; }
+usage() { echo "Uso: vitrineia-db-restore [--database <banco>] <arquivo.dump> | --remote <nome.dump> | --list-remote" >&2; exit 64; }
 
-read -r -p "Isto substitui o banco vitrineia pelo conteúdo de $file. Digite RESTAURAR para seguir: " answer
+database=""
+file=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --database) database="${2:?Informe o banco}"; shift ;;
+    --list-remote) load_remote; rclone lsl "$BACKUP_REMOTE/"; exit 0 ;;
+    --remote)
+      load_remote
+      name="${2:?Informe o nome do arquivo no bucket}"
+      [[ "$name" =~ ^[A-Za-z0-9._-]+\.dump$ ]] || { echo "Nome inválido" >&2; exit 64; }
+      file="/var/backups/vitrineia/restore-$name"
+      [ -n "$database" ] || database="${name%%-*}"
+      rclone copyto "$BACKUP_REMOTE/$name" "$file"
+      shift
+      ;;
+    -*) usage ;;
+    *) file="$1" ;;
+  esac
+  shift
+done
+[ -n "$file" ] || usage
+[ -f "$file" ] || { echo "Arquivo não encontrado: $file" >&2; exit 1; }
+if [ -z "$database" ]; then
+  database="$(basename "$file")"
+  database="${database%%-*}"
+fi
+grep -qxF -- "$database" <<<"$(known_databases)" || { echo "Banco desconhecido: $database (bancos: $(known_databases | xargs)). Use --database." >&2; exit 64; }
+
+read -r -p "Isto substitui o banco $database pelo conteúdo de $file. Digite RESTAURAR para seguir: " answer
 [ "$answer" = "RESTAURAR" ] || { echo "Cancelado"; exit 1; }
 
-/usr/local/sbin/vitrineia-db-backup --local-only --label before-restore
-systemctl stop vitrineia-core.service vitrineia-messenger.service
-trap 'systemctl start vitrineia-core.service vitrineia-messenger.service' EXIT
+/usr/local/sbin/vitrineia-db-backup --local-only --database "$database" --label before-restore
 
-runuser -u postgres -- pg_restore --clean --if-exists --no-owner --role=vitrineia --single-transaction --dbname=vitrineia < "$file"
-echo "Banco restaurado de $file"
+if [ "$database" = vitrineia ]; then
+  systemctl stop vitrineia-core.service vitrineia-messenger.service
+  trap 'systemctl start vitrineia-core.service vitrineia-messenger.service' EXIT
+else
+  site_release="/srv/sites/$database/current"
+  artisan() { (cd "$site_release" && runuser -u "$database" -- env HOME="/srv/sites/$database" /usr/bin/php8.5 artisan "$@" --no-interaction); }
+  queue_unit="vitrineia-site-queue@$database.service"
+  queue_was_active=false
+  systemctl is-active --quiet "$queue_unit" && queue_was_active=true
+  restore_site() {
+    if [ -L "$site_release" ]; then artisan up || true; fi
+    if [ "$queue_was_active" = true ]; then systemctl start "$queue_unit"; fi
+  }
+  trap restore_site EXIT
+  if [ -L "$site_release" ]; then artisan down; fi
+  if [ "$queue_was_active" = true ]; then systemctl stop "$queue_unit"; fi
+fi
+
+runuser -u postgres -- pg_restore --clean --if-exists --no-owner --role="$database" --single-transaction --dbname="$database" < "$file"
+echo "Banco $database restaurado de $file"

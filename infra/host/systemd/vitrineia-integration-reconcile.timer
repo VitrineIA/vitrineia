@@ -1,0 +1,10 @@
+[Unit]
+Description=VitrineIA: hourly reconciliation of the connected stores
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

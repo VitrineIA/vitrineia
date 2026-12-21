@@ -201,7 +201,7 @@ jobs:
           sudo cp /tmp/rootfs/etc/systemd/system/vitrineia-* /etc/systemd/system/
           test -x /usr/bin/node || sudo ln -s "$(command -v node)" /usr/bin/node
           test -x /usr/bin/php8.4 || sudo ln -s "$(command -v php)" /usr/bin/php8.4
-          for unit in vitrineia-core.service vitrineia-app.service vitrineia-messenger.service vitrineia-db-backup.service vitrineia-db-backup.timer; do
+          for unit in vitrineia-core.service vitrineia-app.service vitrineia-messenger.service vitrineia-db-backup.service vitrineia-db-backup.timer vitrineia-integration-reconcile.service vitrineia-integration-reconcile.timer; do
             sudo systemd-analyze verify "/etc/systemd/system/$unit"
           done
           sudo useradd --system demo

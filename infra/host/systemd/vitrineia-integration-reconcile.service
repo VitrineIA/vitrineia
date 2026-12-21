@@ -1,0 +1,25 @@
+[Unit]
+Description=VitrineIA: queues the reconciliation of the connected stores (ADR 0014)
+After=postgresql.service
+Wants=postgresql.service
+ConditionPathExists=/srv/vitrineia/core/current/bin/console
+
+[Service]
+Type=oneshot
+User=vitrineia
+Group=vitrineia
+WorkingDirectory=/srv/vitrineia/core/current
+EnvironmentFile=/etc/vitrineia/runtime.env
+EnvironmentFile=/etc/vitrineia/core.env
+ExecStart=/usr/bin/php8.4 bin/console integration:reconcile --no-interaction
+TimeoutStartSec=60
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vitrineia-integration-reconcile
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/vitrineia/core

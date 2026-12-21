@@ -108,7 +108,7 @@ fi
 # --- Serviços ----------------------------------------------------------------
 systemctl daemon-reload
 systemctl enable vitrineia-core.service vitrineia-messenger.service vitrineia-app.service
-systemctl enable --now vitrineia-db-backup.timer
+systemctl enable --now vitrineia-db-backup.timer vitrineia-integration-reconcile.timer
 # O Caddy é o único servidor web: desliga o que ocupar as portas 80/443 (ex.: nginx do Forge).
 for web_server in nginx apache2; do
   systemctl disable --now "$web_server" >/dev/null 2>&1 || true
